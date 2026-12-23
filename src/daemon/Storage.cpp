@@ -126,11 +126,14 @@ static SDayUsage deserialize(const CKVStateEntry& entry) {
 }
 
 CStorage::CStorage(const std::filesystem::path& path) {
-    std::error_code ec;
-    std::filesystem::create_directories(path.parent_path(), ec);
+    // a bare file name is in the current directory
+    if (const auto PARENT = path.parent_path(); !PARENT.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(PARENT, ec);
 
-    if (ec)
-        g_logger->log(LOG_ERR, "Couldn't create {}: {}", path.parent_path().string(), ec.message());
+        if (ec)
+            g_logger->log(LOG_ERR, "Couldn't create {}: {}", PARENT.string(), ec.message());
+    }
 
     m_file = makeUnique<CKVStateFile>(path);
 }
