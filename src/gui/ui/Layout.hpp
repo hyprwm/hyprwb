@@ -3,8 +3,9 @@
 #include <hyprutils/math/Vector2D.hpp>
 
 namespace Layout {
-    constexpr Hyprutils::Math::Vector2D WINDOW_SIZE     = {560, 600};
-    constexpr Hyprutils::Math::Vector2D MIN_WINDOW_SIZE = {400, 520};
+    // with room for a few apps
+    constexpr Hyprutils::Math::Vector2D WINDOW_SIZE     = {560, 860};
+    constexpr Hyprutils::Math::Vector2D MIN_WINDOW_SIZE = {420, 720};
 
     // around everything
     constexpr double MARGIN = 20;

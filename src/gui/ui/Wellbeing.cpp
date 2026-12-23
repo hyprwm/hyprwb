@@ -67,13 +67,12 @@ CWellbeing::CWellbeing(SP<IBackend> backend, eView view) : m_backend(backend), m
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_layout =
-        CColumnLayoutBuilder::begin()->gap(Layout::GAP)->align(HT_LAYOUT_ALIGN_CENTER)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    m_layout = CColumnLayoutBuilder::begin()
+                   ->gap(Layout::GAP)
+                   ->align(HT_LAYOUT_ALIGN_CENTER)
+                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.0, 1.0}})
+                   ->commence();
     m_layout->setMargin(Layout::MARGIN);
-
-    // the apps go on below
-    const auto SCROLL = CScrollAreaBuilder::begin()->scrollY(true)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.0, 1.0}})->commence();
-    SCROLL->addChild(m_layout);
 
     buildTopBar();
     buildNavigation();
@@ -86,7 +85,7 @@ CWellbeing::CWellbeing(SP<IBackend> backend, eView view) : m_backend(backend), m
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
 
     m_window->m_rootElement->addChild(BACKGROUND);
-    m_window->m_rootElement->addChild(SCROLL);
+    m_window->m_rootElement->addChild(m_layout);
 }
 
 CWellbeing::~CWellbeing() {
@@ -176,11 +175,18 @@ void CWellbeing::buildContent() {
         showDay(sys_days{Stats::weekStart(m_day)} + days{day});
     });
 
+    // takes what's left under the navigation
     m_content = CColumnLayoutBuilder::begin()
                     ->gap(Layout::SMALL_GAP)
                     ->align(HT_LAYOUT_ALIGN_CENTER)
-                    ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})
+                    ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})
                     ->commence();
+    m_content->setGrow(true);
+
+    // only the apps scroll, the rest stays where it is
+    const auto APPS = CScrollAreaBuilder::begin()->scrollY(true)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    APPS->setGrow(true);
+    APPS->addChild(m_apps->element());
 
     const auto SPACER   = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::GAP}})->commence();
     const auto SPACER_2 = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::GAP}})->commence();
@@ -194,7 +200,7 @@ void CWellbeing::buildContent() {
     m_content->addChild(m_footer);
     m_content->addChild(SPACER_2);
     m_content->addChild(m_appsTitle);
-    m_content->addChild(m_apps->element());
+    m_content->addChild(APPS);
 
     m_layout->addChild(m_content);
     m_layout->addChild(m_missing);
