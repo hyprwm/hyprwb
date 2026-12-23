@@ -5,6 +5,7 @@
 #include "Segmented.hpp"
 
 #include "../Format.hpp"
+#include "../Scale.hpp"
 #include "../Stats.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
@@ -19,6 +20,7 @@
 #include <hyprtoolkit/system/Icons.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
+#include <algorithm>
 #include <format>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -306,7 +308,7 @@ void CWellbeing::updateDay(const year_month_day& today) {
     }
 
     // a full hour is a full bar
-    m_dayChart->setBars(std::move(bars), HOUR);
+    m_dayChart->setBars(std::move(bars), SScale{.top = HOUR, .step = HOUR / 2});
     m_apps->setApps(USAGE.apps);
 }
 
@@ -349,7 +351,12 @@ void CWellbeing::updateWeek(const year_month_day& today) {
         });
     }
 
+    uint32_t most = AVERAGE.value_or(0);
+    for (const auto& bar : bars) {
+        most = std::max(most, bar.active + bar.idle);
+    }
+
     // an hour at least, so a few minutes don't look like a lot
-    m_weekChart->setBars(std::move(bars), HOUR);
+    m_weekChart->setBars(std::move(bars), Scale::fit(std::max(most, HOUR)), AVERAGE);
     m_apps->setApps(TOTAL.apps);
 }
