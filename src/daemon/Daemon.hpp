@@ -2,6 +2,7 @@
 
 #include "../common/Memory.hpp"
 #include "../common/Usage.hpp"
+#include "Time.hpp"
 
 #include <hyprutils/os/FileDescriptor.hpp>
 
@@ -18,11 +19,18 @@ class CTracker;
 class CStorage;
 class CServer;
 class CFocus;
+class CReminders;
 
 class CDaemon {
   public:
-    // the usage is kept in store
-    CDaemon(std::chrono::seconds idleTimeout, std::filesystem::path store);
+    struct SOptions {
+        // without input, until the user's away
+        std::chrono::seconds idleTimeout{0};
+        // where the usage and the settings are kept
+        std::filesystem::path store, settings;
+    };
+
+    CDaemon(SOptions&& options);
     ~CDaemon();
 
     // returns the exit code
@@ -31,6 +39,8 @@ class CDaemon {
   private:
     void                               watchIdle();
     void                               watchFocus();
+    void                               remind();
+    void                               mark();
     void                               serve();
     UsageDays                          usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const;
     bool                               blockSignals();
@@ -45,9 +55,12 @@ class CDaemon {
     UP<CStorage>                       m_storage;
     UP<CServer>                        m_server;
     UP<CFocus>                         m_focus;
+    UP<CReminders>                     m_reminders;
 
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 
-    std::chrono::seconds               m_idleTimeout{0};
-    std::filesystem::path              m_store;
+    SOptions                           m_options;
+
+    // to tell suspends
+    SNow m_lastMark;
 };

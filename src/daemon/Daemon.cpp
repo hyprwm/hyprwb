@@ -1,6 +1,8 @@
 #include "Daemon.hpp"
 #include "Focus.hpp"
+#include "Reminders.hpp"
 #include "Server.hpp"
+#include "Settings.hpp"
 #include "Storage.hpp"
 #include "Tracker.hpp"
 
@@ -22,7 +24,7 @@ constexpr auto MARK_INTERVAL = 1min;
 // what's lost on a crash
 constexpr auto FLUSH_INTERVAL = 3min;
 
-CDaemon::CDaemon(std::chrono::seconds idleTimeout, std::filesystem::path store) : m_idleTimeout(idleTimeout), m_store(std::move(store)) {
+CDaemon::CDaemon(SOptions&& options) : m_options(std::move(options)) {
     ;
 }
 
@@ -35,9 +37,9 @@ int CDaemon::run() {
         return 1;
     }
 
-    m_storage = makeUnique<CStorage>(m_store);
+    m_storage = makeUnique<CStorage>(m_options.store);
     if (!m_storage->good()) {
-        g_logger->log(LOG_CRIT, "Couldn't read the usage from {}", m_store.string());
+        g_logger->log(LOG_CRIT, "Couldn't read the usage from {}", m_options.store.string());
         return 1;
     }
 
@@ -54,13 +56,15 @@ int CDaemon::run() {
     }
 
     watchSignals();
-    m_tracker = makeUnique<CTracker>(std::chrono::current_zone(), m_idleTimeout, SNow::current());
+    m_tracker = makeUnique<CTracker>(std::chrono::current_zone(), m_options.idleTimeout, SNow::current());
 
+    remind();
     watchIdle();
     watchFocus();
     serve();
 
-    m_markTimer  = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { m_tracker->mark(SNow::current()); });
+    m_lastMark   = SNow::current();
+    m_markTimer  = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { mark(); });
     m_flushTimer = m_backend->addRepeatingTimer(FLUSH_INTERVAL, [this] {
         m_tracker->mark(SNow::current());
         flush();
@@ -116,7 +120,7 @@ UsageDays CDaemon::usage(const std::chrono::year_month_day& from, const std::chr
 }
 
 void CDaemon::watchIdle() {
-    auto idle = m_backend->createIdleNotification(m_idleTimeout);
+    auto idle = m_backend->createIdleNotification(m_options.idleTimeout);
     if (!idle) {
         g_logger->log(LOG_WARN, "The compositor can't tell when you're idle, all screen time will be active");
         return;
@@ -127,12 +131,34 @@ void CDaemon::watchIdle() {
     m_idle->m_events.idled.listenStatic([this] {
         g_logger->log(LOG_DEBUG, "Away");
         m_tracker->onIdled(SNow::current());
+        m_reminders->onAway();
     });
 
     m_idle->m_events.resumed.listenStatic([this] {
         g_logger->log(LOG_DEBUG, "Back");
         m_tracker->onResumed(SNow::current());
+        m_reminders->onReturned();
     });
+}
+
+void CDaemon::remind() {
+    auto settings = makeUnique<CSettings>(m_options.settings);
+    if (!settings->good())
+        g_logger->log(LOG_ERR, "Couldn't read the settings from {}, they won't be saved", m_options.settings.string());
+
+    m_reminders = makeUnique<CReminders>(m_backend, std::move(settings));
+    m_reminders->m_events.remind.listenStatic([](eReminderKind kind) { g_logger->log(LOG_DEBUG, "Reminding about {}", Reminders::name(kind)); });
+}
+
+void CDaemon::mark() {
+    const auto NOW = SNow::current();
+
+    // the timers don't go on while suspended, so it's seen here first
+    if (const auto SUSPENDED = NOW.suspendedSince(m_lastMark); SUSPENDED > MARK_INTERVAL)
+        m_reminders->onSuspended(SUSPENDED);
+
+    m_lastMark = NOW;
+    m_tracker->mark(NOW);
 }
 
 void CDaemon::watchFocus() {
@@ -179,6 +205,7 @@ void CDaemon::quit() {
         m_flushTimer->cancel();
         m_idle.reset();
         m_focus.reset();
+        m_reminders.reset();
 
         if (m_server) {
             m_backend->removeFd(m_server->fd());

@@ -6,13 +6,6 @@
 
 using namespace std::chrono;
 
-SNow SNow::current() {
-    return SNow{
-        .steady = floor<seconds>(steady_clock::now()),
-        .wall   = floor<seconds>(system_clock::now()),
-    };
-}
-
 CTracker::CTracker(const time_zone* zone, seconds idleTimeout, const SNow& now) : m_zone(zone), m_timeout(idleTimeout), m_counted(now.steady) {
     ;
 }

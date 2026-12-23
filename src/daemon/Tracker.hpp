@@ -1,23 +1,13 @@
 #pragma once
 
 #include "../common/Usage.hpp"
+#include "Time.hpp"
 
 #include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
-
-using SteadyTime = std::chrono::time_point<std::chrono::steady_clock, std::chrono::seconds>;
-using WallTime   = std::chrono::sys_seconds;
-
-struct SNow {
-    // doesn't go on while suspended
-    SteadyTime  steady;
-    WallTime    wall;
-
-    static SNow current();
-};
 
 /*
     Counts screen time, split into active and idle, into local hours.

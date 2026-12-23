@@ -27,6 +27,15 @@ SReminderSettings Reminders::defaults(eReminderKind kind) {
     return {};
 }
 
+std::chrono::seconds Reminders::snooze(eReminderKind kind) {
+    switch (kind) {
+        case REMINDER_BREAK: return 10min;
+        case REMINDER_EYES: return 5min;
+    }
+
+    return 5min;
+}
+
 std::string_view Reminders::name(eReminderKind kind) {
     switch (kind) {
         case REMINDER_BREAK: return "break";

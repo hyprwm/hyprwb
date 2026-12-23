@@ -16,6 +16,7 @@ constexpr int DEFAULT_IDLE_TIMEOUT = 300;
 
 static bool   registerOptions(CArgumentParser& parser) {
     return parser.registerStringOption("store", "s", "Where to keep the usage, default $XDG_STATE_HOME/hyprwb/usage") &&
+        parser.registerStringOption("settings", "", "Where to keep the settings, default $XDG_STATE_HOME/hyprwb/settings") &&
         parser.registerIntOption("idle-timeout", "t", std::format("Seconds without input until you're away, default {}", DEFAULT_IDLE_TIMEOUT)) &&
         parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
 }
@@ -61,8 +62,11 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
-    const auto STORE = parser.getString("store").transform([](std::string_view path) { return std::filesystem::path{path}; }).or_else(Paths::usage);
-    if (!STORE) {
+    const auto PATH     = [](std::string_view path) { return std::filesystem::path{path}; };
+    const auto STORE    = parser.getString("store").transform(PATH).or_else(Paths::usage);
+    const auto SETTINGS = parser.getString("settings").transform(PATH).or_else(Paths::settings);
+
+    if (!STORE || !SETTINGS) {
         g_logger->log(LOG_ERR, "Nowhere to keep the usage, neither XDG_STATE_HOME nor HOME are set");
         return 1;
     }
@@ -74,5 +78,5 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
-    return CDaemon{std::chrono::seconds{IDLE_TIMEOUT}, *STORE}.run();
+    return CDaemon{{.idleTimeout = std::chrono::seconds{IDLE_TIMEOUT}, .store = *STORE, .settings = *SETTINGS}}.run();
 }

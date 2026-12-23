@@ -30,6 +30,9 @@ struct SReminderSettings {
 namespace Reminders {
     SReminderSettings defaults(eReminderKind kind);
 
+    // how much later a snoozed one reminds again
+    std::chrono::seconds snooze(eReminderKind kind);
+
     // e.g. for keys, "break" or "eyes"
     std::string_view name(eReminderKind kind);
 }
