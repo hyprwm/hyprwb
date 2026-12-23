@@ -19,3 +19,10 @@ std::optional<std::filesystem::path> Paths::usage() {
 
     return std::nullopt;
 }
+
+std::optional<std::filesystem::path> Paths::socket() {
+    if (const auto RUNTIME = env("XDG_RUNTIME_DIR"))
+        return *RUNTIME / "hyprwb" / ".socket.sock";
+
+    return std::nullopt;
+}

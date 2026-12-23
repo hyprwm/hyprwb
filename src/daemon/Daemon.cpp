@@ -1,4 +1,5 @@
 #include "Daemon.hpp"
+#include "Server.hpp"
 #include "Storage.hpp"
 #include "Tracker.hpp"
 
@@ -61,6 +62,7 @@ int CDaemon::run() {
     m_tracker = makeUnique<CTracker>(std::chrono::current_zone(), m_idleTimeout, SNow::current());
 
     watchIdle();
+    serve();
 
     m_markTimer  = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { m_tracker->mark(SNow::current()); });
     m_flushTimer = m_backend->addRepeatingTimer(FLUSH_INTERVAL, [this] {
@@ -84,6 +86,37 @@ void CDaemon::flush() {
 
     if (!m_storage->add(m_tracker->takePending()))
         g_logger->log(LOG_ERR, "Couldn't save the usage, it won't be saved anymore until restarted");
+}
+
+void CDaemon::serve() {
+    const auto SOCKET_PATH = Paths::socket();
+    if (!SOCKET_PATH) {
+        g_logger->log(LOG_ERR, "XDG_RUNTIME_DIR isn't set, hyprwb won't be able to show anything");
+        return;
+    }
+
+    m_server = makeUnique<CServer>(*SOCKET_PATH, [this](const auto& from, const auto& to) { return usage(from, to); });
+    if (!m_server->good()) {
+        m_server.reset();
+        return;
+    }
+
+    m_backend->addFd(m_server->fd(), [this] { m_server->dispatch(); });
+}
+
+UsageDays CDaemon::usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const {
+    auto days = m_storage->range(from, to);
+
+    // with what's not saved yet
+    for (const auto& [date, day] : m_tracker->snapshot(SNow::current())) {
+        if (date < from || date > to)
+            continue;
+
+        days[date].merge(day);
+    }
+
+    std::erase_if(days, [](const auto& day) { return day.second.empty(); });
+    return days;
 }
 
 void CDaemon::watchIdle() {
@@ -137,6 +170,12 @@ void CDaemon::quit() {
         m_markTimer->cancel();
         m_flushTimer->cancel();
         m_idle.reset();
+
+        if (m_server) {
+            m_backend->removeFd(m_server->fd());
+            m_server.reset();
+        }
+
         m_backend->removeFd(m_signalFd.get());
         m_backend->destroy();
     });

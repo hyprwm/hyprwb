@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../common/Memory.hpp"
+#include "../common/Usage.hpp"
 
 #include <hyprutils/os/FileDescriptor.hpp>
 
@@ -14,6 +15,7 @@ namespace Hyprtoolkit {
 
 class CTracker;
 class CStorage;
+class CServer;
 
 class CDaemon {
   public:
@@ -25,6 +27,8 @@ class CDaemon {
 
   private:
     void                               watchIdle();
+    void                               serve();
+    UsageDays                          usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const;
     bool                               blockSignals();
     void                               watchSignals();
     void                               flush();
@@ -35,6 +39,7 @@ class CDaemon {
     SP<Hyprtoolkit::CRepeatingTimer>   m_markTimer, m_flushTimer;
     UP<CTracker>                       m_tracker;
     UP<CStorage>                       m_storage;
+    UP<CServer>                        m_server;
 
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 
