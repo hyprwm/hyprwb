@@ -1,6 +1,7 @@
 #include "Storage.hpp"
 
 #include "../common/Logger.hpp"
+#include "../common/Paths.hpp"
 
 #include <hyprutils/state/KVStateFile.hpp>
 
@@ -126,15 +127,7 @@ static SDayUsage deserialize(const CKVStateEntry& entry) {
 }
 
 CStorage::CStorage(const std::filesystem::path& path) {
-    // a bare file name is in the current directory
-    if (const auto PARENT = path.parent_path(); !PARENT.empty()) {
-        std::error_code ec;
-        std::filesystem::create_directories(PARENT, ec);
-
-        if (ec)
-            g_logger->log(LOG_ERR, "Couldn't create {}: {}", PARENT.string(), ec.message());
-    }
-
+    Paths::createParent(path);
     m_file = makeUnique<CKVStateFile>(path);
 }
 

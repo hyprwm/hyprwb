@@ -1,0 +1,35 @@
+#pragma once
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <string_view>
+
+// in the order of the protocol's reminder_kind
+enum eReminderKind : uint8_t {
+    REMINDER_BREAK = 0,
+    REMINDER_EYES,
+};
+
+constexpr std::array<eReminderKind, 2> REMINDER_KINDS = {REMINDER_BREAK, REMINDER_EYES};
+
+struct SReminderSettings {
+    bool enabled = false;
+    // of use until it reminds
+    std::chrono::seconds interval{0};
+    // of the break, being idle this long is one
+    std::chrono::seconds duration{0};
+    bool                 sound = false;
+
+    // in the ranges the protocol takes
+    bool valid() const;
+
+    bool operator==(const SReminderSettings&) const = default;
+};
+
+namespace Reminders {
+    SReminderSettings defaults(eReminderKind kind);
+
+    // e.g. for keys, "break" or "eyes"
+    std::string_view name(eReminderKind kind);
+}
