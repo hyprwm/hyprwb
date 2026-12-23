@@ -16,11 +16,17 @@ constexpr size_t MAX_DAYS = 400;
 
 struct SHourUsage {
     // seconds
-    uint32_t active = 0;
-    uint32_t idle   = 0;
+    uint32_t    active = 0;
+    uint32_t    idle   = 0;
 
-    bool     operator==(const SHourUsage&) const = default;
+    uint32_t    screenTime() const;
+
+    SHourUsage& operator+=(const SHourUsage& other);
+    bool        operator==(const SHourUsage&) const = default;
 };
+
+// the same, but for an app over the day
+using SAppUsage = SHourUsage;
 
 struct SDayUsage {
     std::array<SHourUsage, HOURS_IN_DAY> hours = {};
@@ -28,12 +34,15 @@ struct SDayUsage {
     // minutes of the day the user was first and last active at
     std::optional<uint16_t> first, last;
 
-    uint32_t                active() const;
-    uint32_t                idle() const;
-    uint32_t                screenTime() const;
-    bool                    empty() const;
+    // by app id, "" for no app id or nothing focused. Empty if apps weren't known
+    std::map<std::string, SAppUsage> apps;
 
-    // adds up the hours, and keeps the earliest first and the latest last
+    uint32_t                         active() const;
+    uint32_t                         idle() const;
+    uint32_t                         screenTime() const;
+    bool                             empty() const;
+
+    // adds up the hours and apps, and keeps the earliest first and the latest last
     void merge(const SDayUsage& other);
 
     bool operator==(const SDayUsage&) const = default;

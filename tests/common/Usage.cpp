@@ -49,3 +49,16 @@ TEST(Usage, mergeKeepsKnownTimes) {
     EXPECT_EQ(a.first, 30);
     EXPECT_FALSE(a.last);
 }
+
+TEST(Usage, mergesApps) {
+    SDayUsage a, b;
+    a.apps["kitty"] = {.active = 10, .idle = 2};
+    b.apps["kitty"] = {.active = 5, .idle = 0};
+    b.apps[""]      = {.active = 1, .idle = 1};
+
+    a.merge(b);
+
+    EXPECT_EQ(a.apps.size(), 2U);
+    EXPECT_EQ(a.apps["kitty"], (SAppUsage{.active = 15, .idle = 2}));
+    EXPECT_EQ(a.apps[""], (SAppUsage{.active = 1, .idle = 1}));
+}

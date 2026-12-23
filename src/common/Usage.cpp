@@ -6,6 +6,16 @@
 #include <format>
 #include <numeric>
 
+uint32_t SHourUsage::screenTime() const {
+    return active + idle;
+}
+
+SHourUsage& SHourUsage::operator+=(const SHourUsage& other) {
+    active += other.active;
+    idle += other.idle;
+    return *this;
+}
+
 uint32_t SDayUsage::active() const {
     return std::accumulate(hours.begin(), hours.end(), 0U, [](uint32_t sum, const SHourUsage& h) { return sum + h.active; });
 }
@@ -19,7 +29,7 @@ uint32_t SDayUsage::screenTime() const {
 }
 
 bool SDayUsage::empty() const {
-    return screenTime() == 0 && !first && !last;
+    return screenTime() == 0 && !first && !last && apps.empty();
 }
 
 static std::optional<uint16_t> pick(std::optional<uint16_t> a, std::optional<uint16_t> b, const auto& better) {
@@ -31,8 +41,11 @@ static std::optional<uint16_t> pick(std::optional<uint16_t> a, std::optional<uin
 
 void SDayUsage::merge(const SDayUsage& other) {
     for (size_t i = 0; i < HOURS_IN_DAY; ++i) {
-        hours[i].active += other.hours[i].active;
-        hours[i].idle += other.hours[i].idle;
+        hours[i] += other.hours[i];
+    }
+
+    for (const auto& [app, usage] : other.apps) {
+        apps[app] += usage;
     }
 
     first = pick(first, other.first, [](uint16_t a, uint16_t b) { return std::min(a, b); });
