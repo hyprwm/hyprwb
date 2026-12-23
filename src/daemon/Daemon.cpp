@@ -1,7 +1,9 @@
 #include "Daemon.hpp"
+#include "Storage.hpp"
 #include "Tracker.hpp"
 
 #include "../common/Logger.hpp"
+#include "../common/Paths.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/core/Timer.hpp>
@@ -15,6 +17,8 @@ using namespace std::chrono_literals;
 
 // counting is cheap, this only bounds how late hours and suspends are noticed
 constexpr auto MARK_INTERVAL = 1min;
+// what's lost on a crash
+constexpr auto FLUSH_INTERVAL = 3min;
 
 CDaemon::CDaemon(std::chrono::seconds idleTimeout) : m_idleTimeout(idleTimeout) {
     ;
@@ -28,6 +32,20 @@ int CDaemon::run() {
         g_logger->log(LOG_CRIT, "Couldn't listen for signals");
         return 1;
     }
+
+    const auto USAGE_PATH = Paths::usage();
+    if (!USAGE_PATH) {
+        g_logger->log(LOG_CRIT, "Nowhere to keep the usage, neither XDG_STATE_HOME nor HOME are set");
+        return 1;
+    }
+
+    m_storage = makeUnique<CStorage>(*USAGE_PATH);
+    if (!m_storage->good()) {
+        g_logger->log(LOG_CRIT, "Couldn't read the usage from {}", USAGE_PATH->string());
+        return 1;
+    }
+
+    m_storage->prune();
 
     auto data           = IBackend::SBackendCreationData();
     data.pLogConnection = makeShared<Hyprutils::CLI::CLoggerConnection>(*g_logger);
@@ -44,14 +62,28 @@ int CDaemon::run() {
 
     watchIdle();
 
-    m_markTimer = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { m_tracker->mark(SNow::current()); });
+    m_markTimer  = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { m_tracker->mark(SNow::current()); });
+    m_flushTimer = m_backend->addRepeatingTimer(FLUSH_INTERVAL, [this] {
+        m_tracker->mark(SNow::current());
+        flush();
+    });
 
     m_backend->enterLoop();
 
     // the user was here until the end, e.g. logging out
     m_tracker->markAll(SNow::current());
+    flush();
 
     return 0;
+}
+
+void CDaemon::flush() {
+    // a bad store takes nothing anymore, keep it in memory at least
+    if (!m_storage->good())
+        return;
+
+    if (!m_storage->add(m_tracker->takePending()))
+        g_logger->log(LOG_ERR, "Couldn't save the usage, it won't be saved anymore until restarted");
 }
 
 void CDaemon::watchIdle() {
@@ -103,6 +135,7 @@ void CDaemon::quit() {
     // not from a handler, whatever is calling us might get destroyed
     m_backend->addIdle([this] {
         m_markTimer->cancel();
+        m_flushTimer->cancel();
         m_idle.reset();
         m_backend->removeFd(m_signalFd.get());
         m_backend->destroy();

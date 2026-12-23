@@ -49,8 +49,8 @@ std::string formatDate(const std::chrono::year_month_day& date) {
     return std::format("{:%F}", date);
 }
 
-static std::optional<int> parseNumber(std::string_view str) {
-    int        out    = 0;
+std::optional<uint32_t> parseUInt(std::string_view str) {
+    uint32_t   out    = 0;
     const auto RESULT = std::from_chars(str.data(), str.data() + str.size(), out);
 
     if (RESULT.ec != std::errc{} || RESULT.ptr != str.data() + str.size())
@@ -64,14 +64,14 @@ std::optional<std::chrono::year_month_day> parseDate(std::string_view date) {
     if (date.size() != 10 || date[4] != '-' || date[7] != '-')
         return std::nullopt;
 
-    const auto YEAR  = parseNumber(date.substr(0, 4));
-    const auto MONTH = parseNumber(date.substr(5, 2));
-    const auto DAY   = parseNumber(date.substr(8, 2));
+    const auto YEAR  = parseUInt(date.substr(0, 4));
+    const auto MONTH = parseUInt(date.substr(5, 2));
+    const auto DAY   = parseUInt(date.substr(8, 2));
 
     if (!YEAR || !MONTH || !DAY)
         return std::nullopt;
 
-    const auto YMD = std::chrono::year_month_day{std::chrono::year{*YEAR}, std::chrono::month{sc<unsigned>(*MONTH)}, std::chrono::day{sc<unsigned>(*DAY)}};
+    const auto YMD = std::chrono::year_month_day{std::chrono::year{sc<int>(*YEAR)}, std::chrono::month{*MONTH}, std::chrono::day{*DAY}};
 
     if (!YMD.ok())
         return std::nullopt;

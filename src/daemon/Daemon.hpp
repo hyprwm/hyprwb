@@ -13,6 +13,7 @@ namespace Hyprtoolkit {
 }
 
 class CTracker;
+class CStorage;
 
 class CDaemon {
   public:
@@ -26,12 +27,14 @@ class CDaemon {
     void                               watchIdle();
     bool                               blockSignals();
     void                               watchSignals();
+    void                               flush();
     void                               quit();
 
     SP<Hyprtoolkit::IBackend>          m_backend;
     SP<Hyprtoolkit::IIdleNotification> m_idle;
-    SP<Hyprtoolkit::CRepeatingTimer>   m_markTimer;
+    SP<Hyprtoolkit::CRepeatingTimer>   m_markTimer, m_flushTimer;
     UP<CTracker>                       m_tracker;
+    UP<CStorage>                       m_storage;
 
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 
