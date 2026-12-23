@@ -1,14 +1,32 @@
+#include "App.hpp"
+
 #include "../common/Logger.hpp"
 
 #include <hyprutils/cli/ArgumentParser.hpp>
 
+#include <array>
 #include <format>
+#include <optional>
 #include <print>
+#include <string_view>
 
 using namespace Hyprutils::CLI;
 
 static bool registerOptions(CArgumentParser& parser) {
-    return parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
+    return parser.registerStringOption("view", "", "Start in a view: day or week") && parser.registerBoolOption("verbose", "", "Enable more logging") &&
+        parser.registerBoolOption("help", "h", "Show the help menu");
+}
+
+// in the order of eView
+constexpr std::array<std::string_view, 2> VIEW_NAMES = {"day", "week"};
+
+static std::optional<eView>               viewNamed(std::string_view name) {
+    for (size_t i = 0; i < VIEW_NAMES.size(); ++i) {
+        if (VIEW_NAMES[i] == name)
+            return sc<eView>(i);
+    }
+
+    return std::nullopt;
 }
 
 int main(int argc, const char** argv) {
@@ -34,5 +52,13 @@ int main(int argc, const char** argv) {
     if (parser.getBool("verbose").value_or(false))
         g_logger->setLogLevel(LOG_TRACE);
 
-    return 0;
+    const auto NAME = parser.getString("view").value_or("day");
+    const auto VIEW = viewNamed(NAME);
+
+    if (!VIEW) {
+        g_logger->log(LOG_ERR, "There's no view named {}, it can be day or week", NAME);
+        return 1;
+    }
+
+    return CApp{*VIEW}.run();
 }
