@@ -1,8 +1,10 @@
 #include "Daemon.hpp"
 #include "Focus.hpp"
+#include "Notifier.hpp"
 #include "Reminders.hpp"
 #include "Server.hpp"
 #include "Settings.hpp"
+#include "Sound.hpp"
 #include "Storage.hpp"
 #include "Tracker.hpp"
 
@@ -147,7 +149,22 @@ void CDaemon::remind() {
         g_logger->log(LOG_ERR, "Couldn't read the settings from {}, they won't be saved", m_options.settings.string());
 
     m_reminders = makeUnique<CReminders>(m_backend, std::move(settings));
-    m_reminders->m_events.remind.listenStatic([](eReminderKind kind) { g_logger->log(LOG_DEBUG, "Reminding about {}", Reminders::name(kind)); });
+    m_notifier  = makeUnique<CNotifier>(m_backend);
+    m_sound     = makeUnique<CSound>();
+
+    m_reminders->m_events.remind.listenStatic([this](eReminderKind kind) { showReminder(kind); });
+}
+
+void CDaemon::showReminder(eReminderKind kind) {
+    const auto& SETTINGS = m_reminders->settings(kind);
+
+    m_notifier->notify(kind, SETTINGS, [this, kind] {
+        g_logger->log(LOG_DEBUG, "Snoozed the {} reminder", Reminders::name(kind));
+        m_reminders->snooze(kind);
+    });
+
+    if (SETTINGS.sound)
+        m_sound->play();
 }
 
 void CDaemon::mark() {
@@ -205,6 +222,7 @@ void CDaemon::quit() {
         m_flushTimer->cancel();
         m_idle.reset();
         m_focus.reset();
+        m_notifier.reset();
         m_reminders.reset();
 
         if (m_server) {

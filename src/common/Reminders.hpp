@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 // in the order of the protocol's reminder_kind
@@ -32,6 +33,9 @@ namespace Reminders {
 
     // how much later a snoozed one reminds again
     std::chrono::seconds snooze(eReminderKind kind);
+
+    // e.g. 20 seconds, 5 minutes, 1 hour 30 minutes
+    std::string describe(std::chrono::seconds time);
 
     // e.g. for keys, "break" or "eyes"
     std::string_view name(eReminderKind kind);

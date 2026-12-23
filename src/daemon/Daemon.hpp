@@ -2,6 +2,7 @@
 
 #include "../common/Memory.hpp"
 #include "../common/Usage.hpp"
+#include "../common/Reminders.hpp"
 #include "Time.hpp"
 
 #include <hyprutils/os/FileDescriptor.hpp>
@@ -20,6 +21,8 @@ class CStorage;
 class CServer;
 class CFocus;
 class CReminders;
+class CNotifier;
+class CSound;
 
 class CDaemon {
   public:
@@ -40,6 +43,7 @@ class CDaemon {
     void                               watchIdle();
     void                               watchFocus();
     void                               remind();
+    void                               showReminder(eReminderKind kind);
     void                               mark();
     void                               serve();
     UsageDays                          usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const;
@@ -56,6 +60,8 @@ class CDaemon {
     UP<CServer>                        m_server;
     UP<CFocus>                         m_focus;
     UP<CReminders>                     m_reminders;
+    UP<CNotifier>                      m_notifier;
+    UP<CSound>                         m_sound;
 
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 

@@ -1,5 +1,7 @@
 #include "Reminders.hpp"
 
+#include <format>
+
 using namespace std::chrono_literals;
 
 constexpr auto MIN_INTERVAL = 5min;
@@ -34,6 +36,27 @@ std::chrono::seconds Reminders::snooze(eReminderKind kind) {
     }
 
     return 5min;
+}
+
+static std::string count(long long n, std::string_view what) {
+    return std::format("{} {}{}", n, what, n == 1 ? "" : "s");
+}
+
+std::string Reminders::describe(std::chrono::seconds time) {
+    const auto HOURS   = time.count() / 3600;
+    const auto MINUTES = (time.count() % 3600) / 60;
+    const auto SECONDS = time.count() % 60;
+
+    if (HOURS == 0 && MINUTES == 0)
+        return count(SECONDS, "second");
+
+    if (HOURS == 0)
+        return count(MINUTES, "minute");
+
+    if (MINUTES == 0)
+        return count(HOURS, "hour");
+
+    return std::format("{} {}", count(HOURS, "hour"), count(MINUTES, "minute"));
 }
 
 std::string_view Reminders::name(eReminderKind kind) {
