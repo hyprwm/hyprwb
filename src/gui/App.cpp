@@ -41,6 +41,7 @@ int CApp::run() {
     const auto& REMINDERS       = m_window->reminders();
     m_listeners.reminderChanged = REMINDERS->m_events.changed.listen([this](eReminderKind kind, const SReminderSettings& settings) { m_client->setReminder(kind, settings); });
     m_listeners.reminderTest    = REMINDERS->m_events.test.listen([this](eReminderKind kind) { m_client->testReminder(kind); });
+    m_listeners.volume          = REMINDERS->m_events.volume.listen([this](uint32_t volume) { m_client->setVolume(volume); });
 
     if (!m_window->open()) {
         g_logger->log(LOG_CRIT, "Couldn't open a window");
