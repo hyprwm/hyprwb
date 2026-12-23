@@ -49,8 +49,35 @@ file(GLOB_RECURSE COMMONFILES CONFIGURE_DEPENDS "src/common/*.cpp")
 file(GLOB_RECURSE DAEMONFILES CONFIGURE_DEPENDS "src/daemon/*.cpp")
 file(GLOB_RECURSE GUIFILES CONFIGURE_DEPENDS "src/gui/*.cpp")
 
+# Hyprwire protocols, the daemon serves them and the gui is a client
+set(PROTOCOLS_DIR ${CMAKE_BINARY_DIR}/protocols)
+file(MAKE_DIRECTORY ${PROTOCOLS_DIR})
+
+function(hyprwireProtocol protoName side)
+  set(xml ${CMAKE_SOURCE_DIR}/protocols/${protoName}.xml)
+
+  if(side STREQUAL "client")
+    set(flags --client)
+  endif()
+
+  add_custom_command(
+    OUTPUT ${PROTOCOLS_DIR}/${protoName}-${side}.cpp
+           ${PROTOCOLS_DIR}/${protoName}-${side}.hpp
+    COMMAND hyprwire-scanner ${flags} ${xml} ${PROTOCOLS_DIR}/
+    DEPENDS ${xml})
+endfunction()
+
+hyprwireProtocol(hyprwb_core server)
+hyprwireProtocol(hyprwb_core client)
+
+list(APPEND DAEMONFILES ${PROTOCOLS_DIR}/hyprwb_core-server.cpp)
+list(APPEND GUIFILES ${PROTOCOLS_DIR}/hyprwb_core-client.cpp)
+
 add_executable(hyprwbd ${DAEMONFILES} ${COMMONFILES})
 add_executable(hyprwb ${GUIFILES} ${COMMONFILES})
+
+target_include_directories(hyprwbd PRIVATE ${PROTOCOLS_DIR})
+target_include_directories(hyprwb PRIVATE ${PROTOCOLS_DIR})
 
 target_link_libraries(hyprwbd PkgConfig::deps)
 target_link_libraries(hyprwb PkgConfig::deps)
@@ -68,7 +95,7 @@ if(BUILD_TESTING)
 
   if(TESTFILES)
     add_executable(hyprwb_tests ${TESTFILES} ${TESTEDFILES})
-    target_include_directories(hyprwb_tests PRIVATE "./src")
+    target_include_directories(hyprwb_tests PRIVATE "./src" ${PROTOCOLS_DIR})
     target_link_libraries(hyprwb_tests PRIVATE GTest::gtest_main PkgConfig::deps)
 
     gtest_discover_tests(hyprwb_tests)

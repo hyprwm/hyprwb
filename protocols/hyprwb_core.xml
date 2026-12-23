@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="hyprwb_core" version="1">
+  <copyright>
+    BSD 3-Clause License
+
+    Copyright (c) 2026, Hypr Development
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice, this
+        list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright notice,
+        this list of conditions and the following disclaimer in the documentation
+        and/or other materials provided with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its
+        contributors may be used to endorse or promote products derived from
+        this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  </copyright>
+
+  <object name="hyprwb_core_manager" version="1">
+    <description summary="manager object">
+      The core manager object of hyprwbd.
+    </description>
+
+    <c2s name="get_usage">
+      <description summary="Get the usage of a range of days">
+        Creates a usage object, which gets sent the usage of every day from `from` to `to`, inclusive,
+        and then done. Days are local dates in the YYYY-MM-DD format. The range can be at most 400 days.
+      </description>
+      <arg name="from" type="varchar" summary="the first day"/>
+      <arg name="to" type="varchar" summary="the last day"/>
+      <returns iface="hyprwb_usage"/>
+    </c2s>
+
+    <c2s name="destroy" destructor="true">
+      <description summary="Destroy this object">
+        Destroys this object. Children remain alive until destroyed.
+      </description>
+    </c2s>
+  </object>
+
+  <enum name="usage_error">
+    <value idx="0" name="invalid_range" description="a day isn't a valid date, the range is backwards or too long"/>
+  </enum>
+
+  <object name="hyprwb_usage" version="1">
+    <description summary="usage of a range of days">
+      A one-shot answer to get_usage. Destroy it once done arrives.
+    </description>
+
+    <s2c name="day">
+      <description summary="The usage of a day">
+        Sent for every day in the range that has any usage, in order. Days without any usage aren't sent.
+        Times are in seconds, per local hour of the day. Screen time is active + idle.
+      </description>
+      <arg name="date" type="varchar" summary="the day, YYYY-MM-DD"/>
+      <arg name="active" type="array uint" summary="24 entries, the active seconds in each hour"/>
+      <arg name="idle" type="array uint" summary="24 entries, the idle seconds in each hour"/>
+      <arg name="first" type="int" summary="the minute of the day the user was first active at, -1 if unknown"/>
+      <arg name="last" type="int" summary="the minute of the day the user was last active at, -1 if unknown"/>
+    </s2c>
+
+    <s2c name="done">
+      <description summary="All days were sent">
+        Every day in the range was sent.
+      </description>
+    </s2c>
+
+    <c2s name="destroy" destructor="true">
+      <description summary="Destroy this object">
+        Destroys this object.
+      </description>
+    </c2s>
+  </object>
+</protocol>
