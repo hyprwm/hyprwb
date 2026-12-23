@@ -23,6 +23,7 @@ namespace Hyprtoolkit {
     class IWindow;
 }
 
+class CAppList;
 class CBarChart;
 class CSegmented;
 
@@ -83,6 +84,8 @@ class CWellbeing {
     SP<Hyprtoolkit::CTextElement>         m_missing;
     UP<CBarChart>                         m_dayChart;
     UP<CBarChart>                         m_weekChart;
+    SP<Hyprtoolkit::CTextElement>         m_appsTitle;
+    UP<CAppList>                          m_apps;
 
     eView                                 m_view = VIEW_DAY;
     // in the week view, its week is shown

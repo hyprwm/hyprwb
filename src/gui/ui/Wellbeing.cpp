@@ -1,4 +1,5 @@
 #include "Wellbeing.hpp"
+#include "AppList.hpp"
 #include "BarChart.hpp"
 #include "Layout.hpp"
 #include "Segmented.hpp"
@@ -12,6 +13,7 @@
 #include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
+#include <hyprtoolkit/element/ScrollArea.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
 #include <hyprtoolkit/system/Icons.hpp>
@@ -65,12 +67,13 @@ CWellbeing::CWellbeing(SP<IBackend> backend, eView view) : m_backend(backend), m
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_layout = CColumnLayoutBuilder::begin()
-                   ->gap(Layout::GAP)
-                   ->align(HT_LAYOUT_ALIGN_CENTER)
-                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.0, 1.0}})
-                   ->commence();
+    m_layout =
+        CColumnLayoutBuilder::begin()->gap(Layout::GAP)->align(HT_LAYOUT_ALIGN_CENTER)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
     m_layout->setMargin(Layout::MARGIN);
+
+    // the apps go on below
+    const auto SCROLL = CScrollAreaBuilder::begin()->scrollY(true)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.0, 1.0}})->commence();
+    SCROLL->addChild(m_layout);
 
     buildTopBar();
     buildNavigation();
@@ -83,7 +86,7 @@ CWellbeing::CWellbeing(SP<IBackend> backend, eView view) : m_backend(backend), m
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
 
     m_window->m_rootElement->addChild(BACKGROUND);
-    m_window->m_rootElement->addChild(m_layout);
+    m_window->m_rootElement->addChild(SCROLL);
 }
 
 CWellbeing::~CWellbeing() {
@@ -162,6 +165,10 @@ void CWellbeing::buildContent() {
     m_missing->setText(MISSING_TEXT);
     m_missing->setVisible(false);
 
+    m_appsTitle = TEXT(CFontSize{CFontSize::HT_FONT_H3});
+    m_appsTitle->setText("Most used");
+    m_apps = makeUnique<CAppList>(BACKEND);
+
     m_dayChart  = makeUnique<CBarChart>(BACKEND, hourLabels());
     m_weekChart = makeUnique<CBarChart>(BACKEND, weekdayLabels(), [this](size_t day) {
         m_views->setSelected(VIEW_DAY);
@@ -175,7 +182,8 @@ void CWellbeing::buildContent() {
                     ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})
                     ->commence();
 
-    const auto SPACER = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::GAP}})->commence();
+    const auto SPACER   = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::GAP}})->commence();
+    const auto SPACER_2 = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::GAP}})->commence();
 
     m_content->addChild(m_caption);
     m_content->addChild(m_headline);
@@ -184,6 +192,9 @@ void CWellbeing::buildContent() {
     m_content->addChild(m_dayChart->element());
     m_content->addChild(m_weekChart->element());
     m_content->addChild(m_footer);
+    m_content->addChild(SPACER_2);
+    m_content->addChild(m_appsTitle);
+    m_content->addChild(m_apps->element());
 
     m_layout->addChild(m_content);
     m_layout->addChild(m_missing);
@@ -290,6 +301,7 @@ void CWellbeing::updateDay(const year_month_day& today) {
 
     // a full hour is a full bar
     m_dayChart->setBars(std::move(bars), HOUR);
+    m_apps->setApps(USAGE.apps);
 }
 
 void CWellbeing::updateWeek(const year_month_day& today) {
@@ -333,4 +345,5 @@ void CWellbeing::updateWeek(const year_month_day& today) {
 
     // an hour at least, so a few minutes don't look like a lot
     m_weekChart->setBars(std::move(bars), HOUR);
+    m_apps->setApps(TOTAL.apps);
 }
