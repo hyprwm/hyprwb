@@ -102,8 +102,14 @@ if(BUILD_TESTING)
   endif()
 endif()
 
+configure_file(contrib/hyprwbd.service.in hyprwbd.service @ONLY)
+
 install(
   FILES contrib/hyprwb.desktop
   DESTINATION "share/applications")
+
+install(
+  FILES ${CMAKE_BINARY_DIR}/hyprwbd.service
+  DESTINATION "lib/systemd/user")
 
 install(TARGETS hyprwbd hyprwb)

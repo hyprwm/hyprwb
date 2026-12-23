@@ -1,0 +1,14 @@
+[Unit]
+Description=hyprwb's screen time daemon
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/hyprwbd
+Slice=session.slice
+TimeoutStopSec=5sec
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
