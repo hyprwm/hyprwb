@@ -1,6 +1,7 @@
 #include "Daemon.hpp"
 
 #include "../common/Logger.hpp"
+#include "../common/Paths.hpp"
 
 #include <hyprutils/cli/ArgumentParser.hpp>
 #include <hyprutils/os/ProcLock.hpp>
@@ -14,7 +15,8 @@ using namespace Hyprutils::OS;
 constexpr int DEFAULT_IDLE_TIMEOUT = 300;
 
 static bool   registerOptions(CArgumentParser& parser) {
-    return parser.registerIntOption("idle-timeout", "t", std::format("Seconds without input until you're away, default {}", DEFAULT_IDLE_TIMEOUT)) &&
+    return parser.registerStringOption("store", "s", "Where to keep the usage, default $XDG_STATE_HOME/hyprwb/usage") &&
+        parser.registerIntOption("idle-timeout", "t", std::format("Seconds without input until you're away, default {}", DEFAULT_IDLE_TIMEOUT)) &&
         parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
 }
 
@@ -59,6 +61,12 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
+    const auto STORE = parser.getString("store").transform([](std::string_view path) { return std::filesystem::path{path}; }).or_else(Paths::usage);
+    if (!STORE) {
+        g_logger->log(LOG_ERR, "Nowhere to keep the usage, neither XDG_STATE_HOME nor HOME are set");
+        return 1;
+    }
+
     // screen time is the user's, not the session's, so there's one of us per user
     CProcLock lock{"hyprwbd", {}};
     if (const auto RET = lock.obtain(CProcLock::eProcLockFlags::EXCLUSIVE); !RET) {
@@ -66,5 +74,5 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
-    return CDaemon{std::chrono::seconds{IDLE_TIMEOUT}}.run();
+    return CDaemon{std::chrono::seconds{IDLE_TIMEOUT}, *STORE}.run();
 }

@@ -21,7 +21,7 @@ constexpr auto MARK_INTERVAL = 1min;
 // what's lost on a crash
 constexpr auto FLUSH_INTERVAL = 3min;
 
-CDaemon::CDaemon(std::chrono::seconds idleTimeout) : m_idleTimeout(idleTimeout) {
+CDaemon::CDaemon(std::chrono::seconds idleTimeout, std::filesystem::path store) : m_idleTimeout(idleTimeout), m_store(std::move(store)) {
     ;
 }
 
@@ -34,15 +34,9 @@ int CDaemon::run() {
         return 1;
     }
 
-    const auto USAGE_PATH = Paths::usage();
-    if (!USAGE_PATH) {
-        g_logger->log(LOG_CRIT, "Nowhere to keep the usage, neither XDG_STATE_HOME nor HOME are set");
-        return 1;
-    }
-
-    m_storage = makeUnique<CStorage>(*USAGE_PATH);
+    m_storage = makeUnique<CStorage>(m_store);
     if (!m_storage->good()) {
-        g_logger->log(LOG_CRIT, "Couldn't read the usage from {}", USAGE_PATH->string());
+        g_logger->log(LOG_CRIT, "Couldn't read the usage from {}", m_store.string());
         return 1;
     }
 

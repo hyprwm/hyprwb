@@ -6,6 +6,7 @@
 #include <hyprutils/os/FileDescriptor.hpp>
 
 #include <chrono>
+#include <filesystem>
 
 namespace Hyprtoolkit {
     class IBackend;
@@ -19,7 +20,8 @@ class CServer;
 
 class CDaemon {
   public:
-    CDaemon(std::chrono::seconds idleTimeout);
+    // the usage is kept in store
+    CDaemon(std::chrono::seconds idleTimeout, std::filesystem::path store);
     ~CDaemon();
 
     // returns the exit code
@@ -44,4 +46,5 @@ class CDaemon {
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 
     std::chrono::seconds               m_idleTimeout{0};
+    std::filesystem::path              m_store;
 };
