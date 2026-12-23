@@ -91,7 +91,13 @@ void CServer::sendUsage(const SP<CHyprwbCoreManagerObject>& manager, uint32_t se
             idle.emplace_back(hour.idle);
         }
 
-        usage->sendDay(formatDate(date).c_str(), active, idle, day.first ? *day.first : -1, day.last ? *day.last : -1);
+        const auto DATE = formatDate(date);
+
+        usage->sendDay(DATE.c_str(), active, idle, day.first ? *day.first : -1, day.last ? *day.last : -1);
+
+        for (const auto& [app, time] : day.apps) {
+            usage->sendApp(DATE.c_str(), app.c_str(), time.active, time.idle);
+        }
     }
 
     usage->sendDone();

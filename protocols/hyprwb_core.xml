@@ -74,6 +74,17 @@
       <arg name="last" type="int" summary="the minute of the day the user was last active at, -1 if unknown"/>
     </s2c>
 
+    <s2c name="app">
+      <description summary="The usage of an app on a day">
+        Sent after a day for every app used on it. Days from before apps were known, or from compositors that
+        don't tell which app is focused, have none. The times are a part of the day's.
+      </description>
+      <arg name="date" type="varchar" summary="the day, YYYY-MM-DD"/>
+      <arg name="app_id" type="varchar" summary="the app id, empty for no app id or nothing focused"/>
+      <arg name="active" type="uint" summary="the active seconds"/>
+      <arg name="idle" type="uint" summary="the idle seconds"/>
+    </s2c>
+
     <s2c name="done">
       <description summary="All days were sent">
         Every day in the range was sent.

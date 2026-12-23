@@ -109,6 +109,14 @@ void CClient::getUsage(const year_month_day& from, const year_month_day& to, Usa
         WEAK->days[*DATE] = dayUsage(active, idle, first, last);
     });
 
+    request->object->setApp([WEAK](const char* date, const char* appId, uint32_t active, uint32_t idle) {
+        const auto DATE = parseDate(date);
+        if (!WEAK || !DATE)
+            return;
+
+        WEAK->days[*DATE].apps[appId] += SAppUsage{.active = active, .idle = idle};
+    });
+
     request->object->setDone([this, WEAK] {
         const auto REQUEST = WEAK.lock();
         if (!REQUEST)
