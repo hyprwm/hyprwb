@@ -74,3 +74,43 @@ TEST_F(StorageTest, rangeOnlyHasUsedDays) {
     EXPECT_EQ(storage.range(2026y / December / 1d, 2026y / December / 31d).size(), 1U);
     EXPECT_TRUE(storage.range(NEXT, NEXT).empty());
 }
+
+TEST_F(StorageTest, keepsApps) {
+    auto day                     = usage(10, 300, 60, 600, 650);
+    day.apps["firefox"]          = {.active = 200, .idle = 10};
+    day.apps[""]                 = {.active = 100, .idle = 0};
+    day.apps["odd: app.ид v2 x"] = {.active = 0, .idle = 50};
+
+    {
+        CStorage storage{path()};
+        EXPECT_TRUE(storage.add({{DAY, day}}));
+    }
+
+    CStorage storage{path()};
+    EXPECT_EQ(storage.range(DAY, DAY).at(DAY).apps, day.apps);
+}
+
+TEST_F(StorageTest, addsAppsOnTop) {
+    CStorage storage{path()};
+
+    auto     first      = usage(10, 300, 0, 600, 604);
+    first.apps["kitty"] = {.active = 300, .idle = 0};
+
+    auto second          = usage(10, 120, 60, 610, 612);
+    second.apps["kitty"] = {.active = 20, .idle = 60};
+    second.apps["mpv"]   = {.active = 100, .idle = 0};
+
+    EXPECT_TRUE(storage.add({{DAY, first}}));
+    EXPECT_TRUE(storage.add({{DAY, second}}));
+
+    const auto APPS = storage.range(DAY, DAY).at(DAY).apps;
+    EXPECT_EQ(APPS.at("kitty"), (SAppUsage{.active = 320, .idle = 60}));
+    EXPECT_EQ(APPS.at("mpv"), (SAppUsage{.active = 100, .idle = 0}));
+}
+
+TEST_F(StorageTest, daysWithoutAppsStayUnknown) {
+    CStorage storage{path()};
+
+    EXPECT_TRUE(storage.add({{DAY, usage(10, 300, 0, 600, 604)}}));
+    EXPECT_TRUE(storage.range(DAY, DAY).at(DAY).apps.empty());
+}

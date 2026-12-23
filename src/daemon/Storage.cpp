@@ -4,7 +4,9 @@
 
 #include <hyprutils/state/KVStateFile.hpp>
 
+#include <algorithm>
 #include <format>
+#include <ranges>
 
 using namespace Hyprutils::State;
 using namespace std::chrono;
@@ -15,6 +17,7 @@ using Fields = std::unordered_map<std::string, std::string>;
     A day is kept as
     a<HH> / i<HH>: active / idle seconds in the hour, missing if none
     first / last: minutes of the day, missing if unknown
+    apps: a line per app, `<active> <idle> <app id>`, missing if they weren't known. It's one field, so it's one save
 */
 
 static std::string activeField(size_t hour) {
@@ -23,6 +26,43 @@ static std::string activeField(size_t hour) {
 
 static std::string idleField(size_t hour) {
     return std::format("i{:02}", hour);
+}
+
+static std::string serializeApps(const std::map<std::string, SAppUsage>& apps) {
+    std::string out;
+
+    for (const auto& [app, time] : apps) {
+        auto id = app;
+        // a line is an app
+        std::ranges::replace(id, '\n', ' ');
+
+        out += std::format("{} {} {}\n", time.active, time.idle, id);
+    }
+
+    return out;
+}
+
+static std::map<std::string, SAppUsage> parseApps(std::string_view str) {
+    std::map<std::string, SAppUsage> apps;
+
+    for (const auto LINE : std::views::split(str, '\n')) {
+        const auto LINE_VIEW = std::string_view{LINE};
+        const auto FIRST     = LINE_VIEW.find(' ');
+        const auto SECOND    = FIRST == std::string_view::npos ? std::string_view::npos : LINE_VIEW.find(' ', FIRST + 1);
+
+        if (SECOND == std::string_view::npos)
+            continue;
+
+        const auto ACTIVE = parseUInt(LINE_VIEW.substr(0, FIRST));
+        const auto IDLE   = parseUInt(LINE_VIEW.substr(FIRST + 1, SECOND - FIRST - 1));
+
+        if (!ACTIVE || !IDLE)
+            continue;
+
+        apps[std::string{LINE_VIEW.substr(SECOND + 1)}] += SAppUsage{.active = *ACTIVE, .idle = *IDLE};
+    }
+
+    return apps;
 }
 
 static Fields serialize(const SDayUsage& usage) {
@@ -35,6 +75,9 @@ static Fields serialize(const SDayUsage& usage) {
         if (usage.hours[i].idle > 0)
             fields[idleField(i)] = std::to_string(usage.hours[i].idle);
     }
+
+    if (!usage.apps.empty())
+        fields["apps"] = serializeApps(usage.apps);
 
     if (usage.first)
         fields["first"] = std::to_string(*usage.first);
@@ -75,6 +118,9 @@ static SDayUsage deserialize(const CKVStateEntry& entry) {
 
     usage.first = readMinute(entry, "first");
     usage.last  = readMinute(entry, "last");
+
+    if (const auto APPS = entry.get("apps"))
+        usage.apps = parseApps(*APPS);
 
     return usage;
 }
