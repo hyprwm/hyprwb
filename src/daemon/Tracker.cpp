@@ -18,6 +18,24 @@ CTracker::CTracker(const time_zone* zone, seconds idleTimeout, const SNow& now) 
 }
 
 void CTracker::charge(UsageDays& into, SteadyTime from, SteadyTime to, bool idle, const SNow& now) const {
+    if (m_focus.empty()) {
+        chargeSpan(into, from, to, idle, std::nullopt, now);
+        return;
+    }
+
+    for (size_t i = 0; i < m_focus.size(); ++i) {
+        // the first one goes back as far as needed
+        const auto START = i == 0 ? from : std::max(from, m_focus[i].since);
+        const auto END   = i + 1 < m_focus.size() ? std::min(to, m_focus[i + 1].since) : to;
+
+        if (START >= END)
+            continue;
+
+        chargeSpan(into, START, END, idle, m_focus[i].appId, now);
+    }
+}
+
+void CTracker::chargeSpan(UsageDays& into, SteadyTime from, SteadyTime to, bool idle, std::optional<std::string_view> appId, const SNow& now) const {
     // steady time doesn't go on while suspended, so it's placed back from now
     auto       wall = now.wall - (now.steady - from);
     const auto END  = now.wall - (now.steady - to);
@@ -32,6 +50,11 @@ void CTracker::charge(UsageDays& into, SteadyTime from, SteadyTime to, bool idle
         auto&      usage = into[year_month_day{DAY}];
         auto&      hour  = usage.hours[HOUR];
         const auto SECS  = sc<uint32_t>((PIECE_END - wall).count());
+
+        if (appId) {
+            auto& app = usage.apps[std::string{*appId}];
+            (idle ? app.idle : app.active) += SECS;
+        }
 
         if (idle)
             hour.idle += SECS;
@@ -58,7 +81,7 @@ void CTracker::mark(const SNow& now) {
         return;
 
     charge(m_pending, m_counted, SURE, false, now);
-    m_counted = SURE;
+    countedUntil(SURE);
 }
 
 void CTracker::onIdled(const SNow& now) {
@@ -71,8 +94,8 @@ void CTracker::onIdled(const SNow& now) {
     charge(m_pending, m_counted, LAST_ACTIVE, false, now);
     charge(m_pending, LAST_ACTIVE, now.steady, true, now);
 
-    m_counted = now.steady;
-    m_away    = true;
+    countedUntil(now.steady);
+    m_away = true;
 }
 
 void CTracker::onResumed(const SNow& now) {
@@ -81,6 +104,31 @@ void CTracker::onResumed(const SNow& now) {
 
     m_counted = now.steady;
     m_away    = false;
+
+    // whatever's focused now, switches while away don't matter
+    if (m_app)
+        m_focus = {SFocus{.since = now.steady, .appId = *m_app}};
+}
+
+void CTracker::onAppChanged(const SNow& now, std::string appId) {
+    m_app = appId;
+
+    if (m_away)
+        return;
+
+    if (!m_focus.empty() && m_focus.back().appId == appId)
+        return;
+
+    m_focus.emplace_back(SFocus{.since = now.steady, .appId = std::move(appId)});
+}
+
+void CTracker::countedUntil(SteadyTime time) {
+    m_counted = time;
+
+    // the one focused at m_counted stays
+    while (m_focus.size() > 1 && m_focus[1].since <= m_counted) {
+        m_focus.erase(m_focus.begin());
+    }
 }
 
 void CTracker::markAll(const SNow& now) {
@@ -88,7 +136,7 @@ void CTracker::markAll(const SNow& now) {
         return;
 
     charge(m_pending, m_counted, now.steady, false, now);
-    m_counted = now.steady;
+    countedUntil(now.steady);
 }
 
 UsageDays CTracker::takePending() {

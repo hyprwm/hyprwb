@@ -17,6 +17,7 @@ namespace Hyprtoolkit {
 class CTracker;
 class CStorage;
 class CServer;
+class CFocus;
 
 class CDaemon {
   public:
@@ -29,6 +30,7 @@ class CDaemon {
 
   private:
     void                               watchIdle();
+    void                               watchFocus();
     void                               serve();
     UsageDays                          usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const;
     bool                               blockSignals();
@@ -42,6 +44,7 @@ class CDaemon {
     UP<CTracker>                       m_tracker;
     UP<CStorage>                       m_storage;
     UP<CServer>                        m_server;
+    UP<CFocus>                         m_focus;
 
     Hyprutils::OS::CFileDescriptor     m_signalFd;
 

@@ -1,4 +1,5 @@
 #include "Daemon.hpp"
+#include "Focus.hpp"
 #include "Server.hpp"
 #include "Storage.hpp"
 #include "Tracker.hpp"
@@ -56,6 +57,7 @@ int CDaemon::run() {
     m_tracker = makeUnique<CTracker>(std::chrono::current_zone(), m_idleTimeout, SNow::current());
 
     watchIdle();
+    watchFocus();
     serve();
 
     m_markTimer  = m_backend->addRepeatingTimer(MARK_INTERVAL, [this] { m_tracker->mark(SNow::current()); });
@@ -133,6 +135,18 @@ void CDaemon::watchIdle() {
     });
 }
 
+void CDaemon::watchFocus() {
+    m_focus = makeUnique<CFocus>(m_backend);
+    if (!m_focus->good()) {
+        g_logger->log(LOG_WARN, "The compositor can't tell which app you're using, apps won't be counted");
+        m_focus.reset();
+        return;
+    }
+
+    m_tracker->onAppChanged(SNow::current(), m_focus->appId());
+    m_focus->m_events.changed.listenStatic([this](const std::string& appId) { m_tracker->onAppChanged(SNow::current(), appId); });
+}
+
 bool CDaemon::blockSignals() {
     sigset_t mask;
     sigemptyset(&mask);
@@ -164,6 +178,7 @@ void CDaemon::quit() {
         m_markTimer->cancel();
         m_flushTimer->cancel();
         m_idle.reset();
+        m_focus.reset();
 
         if (m_server) {
             m_backend->removeFd(m_server->fd());

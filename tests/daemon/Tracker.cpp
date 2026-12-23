@@ -162,3 +162,105 @@ TEST(Tracker, takingClearsPending) {
     tracker.markAll(clock.pass(1min));
     EXPECT_EQ(tracker.takePending().at(DAY).active(), 60U);
 }
+
+TEST(Tracker, noAppsUntilToldAbout) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.markAll(clock.pass(10min));
+    EXPECT_TRUE(tracker.takePending().at(DAY).apps.empty());
+}
+
+TEST(Tracker, splitsApps) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    // what was before it was known goes to the first one
+    tracker.onAppChanged(clock.pass(1min), "kitty");
+    tracker.onAppChanged(clock.pass(4min), "firefox");
+    tracker.onAppChanged(clock.pass(2min), "firefox");
+    tracker.onAppChanged(clock.pass(1min), "");
+    tracker.markAll(clock.pass(2min));
+
+    const auto APPS = tracker.takePending().at(DAY).apps;
+    ASSERT_EQ(APPS.size(), 3U);
+    EXPECT_EQ(APPS.at("kitty").active, 300U);
+    EXPECT_EQ(APPS.at("firefox").active, 180U);
+    EXPECT_EQ(APPS.at("").active, 120U);
+}
+
+TEST(Tracker, appsSurviveCounting) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.onAppChanged(clock.now(), "kitty");
+    tracker.onAppChanged(clock.pass(3min), "firefox");
+
+    // only kitty's 3 minutes are sure
+    tracker.mark(clock.pass(5min));
+    auto pending = tracker.takePending();
+    EXPECT_EQ(pending.at(DAY).apps.at("kitty").active, 180U);
+    EXPECT_FALSE(pending.at(DAY).apps.contains("firefox"));
+
+    tracker.markAll(clock.pass(2min));
+    pending = tracker.takePending();
+    EXPECT_EQ(pending.at(DAY).apps.at("firefox").active, 420U);
+    EXPECT_FALSE(pending.at(DAY).apps.contains("kitty"));
+}
+
+TEST(Tracker, idleGoesToTheAppFocusedThen) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.onAppChanged(clock.now(), "kitty");
+    // e.g. it popped up, the last input was at 2 minutes
+    tracker.onAppChanged(clock.pass(3min), "mpv");
+    tracker.onIdled(clock.pass(4min));
+
+    const auto APPS = tracker.takePending().at(DAY).apps;
+    EXPECT_EQ(APPS.at("kitty"), (SAppUsage{.active = 120, .idle = 60}));
+    EXPECT_EQ(APPS.at("mpv"), (SAppUsage{.active = 0, .idle = 240}));
+}
+
+TEST(Tracker, resumesWithTheFocusedApp) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.onAppChanged(clock.now(), "kitty");
+    tracker.onIdled(clock.pass(TIMEOUT));
+    tracker.takePending();
+
+    tracker.onAppChanged(clock.pass(10min), "firefox");
+    tracker.onAppChanged(clock.pass(10min), "mpv");
+    tracker.onResumed(clock.pass(1min));
+    tracker.markAll(clock.pass(2min));
+
+    const auto APPS = tracker.takePending().at(DAY).apps;
+    ASSERT_EQ(APPS.size(), 1U);
+    EXPECT_EQ(APPS.at("mpv").active, 120U);
+}
+
+TEST(Tracker, splitsAppsAcrossHours) {
+    CFakeClock clock{at(DAY, 10h, 58min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.onAppChanged(clock.now(), "kitty");
+    tracker.markAll(clock.pass(4min));
+
+    const auto PENDING = tracker.takePending().at(DAY);
+    EXPECT_EQ(PENDING.apps.at("kitty").active, 240U);
+    EXPECT_EQ(PENDING.hours[10].active, 120U);
+    EXPECT_EQ(PENDING.hours[11].active, 120U);
+}
+
+TEST(Tracker, snapshotSplitsTentativeApps) {
+    CFakeClock clock{at(DAY, 10h, 0min)};
+    CTracker   tracker{utc(), TIMEOUT, clock.now()};
+
+    tracker.onAppChanged(clock.now(), "kitty");
+    tracker.onAppChanged(clock.pass(1min), "firefox");
+
+    const auto APPS = tracker.snapshot(clock.pass(1min)).at(DAY).apps;
+    EXPECT_EQ(APPS.at("kitty").active, 60U);
+    EXPECT_EQ(APPS.at("firefox").active, 60U);
+}
