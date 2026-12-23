@@ -51,10 +51,28 @@
         Destroys this object. Children remain alive until destroyed.
       </description>
     </c2s>
+
+    <c2s name="get_reminders">
+      <description summary="Get the reminders">
+        Creates a reminders object, which is kept up to date with the reminders, and can change them.
+      </description>
+      <returns iface="hyprwb_reminders"/>
+    </c2s>
   </object>
 
   <enum name="usage_error">
     <value idx="0" name="invalid_range" description="a day isn't a valid date, the range is backwards or too long"/>
+  </enum>
+
+  <enum name="reminder_kind">
+    <value idx="0" name="break" description="a break away from the computer"/>
+    <value idx="1" name="eyes" description="looking away from the screen"/>
+  </enum>
+
+  <enum name="reminders_error">
+    <value idx="0" name="invalid_kind" description="there's no reminder of this kind"/>
+    <value idx="1" name="invalid_settings"
+      description="the interval isn't from 5 minutes to 4 hours, the duration isn't from 10 seconds to an hour, or it isn't shorter than the interval"/>
   </enum>
 
   <object name="hyprwb_usage" version="1">
@@ -90,6 +108,58 @@
         Every day in the range was sent.
       </description>
     </s2c>
+
+    <c2s name="destroy" destructor="true">
+      <description summary="Destroy this object">
+        Destroys this object.
+      </description>
+    </c2s>
+  </object>
+
+  <object name="hyprwb_reminders" version="1">
+    <description summary="the reminders">
+      The reminders to take a break and to rest the eyes. A reminder reminds after its interval of use since the last
+      break, and a break is being idle for its duration. Every client's reminders object is kept up to date.
+    </description>
+
+    <s2c name="reminder">
+      <description summary="A reminder">
+        Sent for every reminder when the object is created, and then whenever it changes, by anyone, or when it's
+        counting again or not. Times are in seconds.
+      </description>
+      <arg name="kind" type="enum" interface="reminder_kind" summary="which one"/>
+      <arg name="enabled" type="uint" summary="1 if it's on"/>
+      <arg name="interval" type="uint" summary="of use until it reminds"/>
+      <arg name="duration" type="uint" summary="of the break"/>
+      <arg name="sound" type="uint" summary="1 if it plays a sound"/>
+      <arg name="next_in" type="int" summary="until it reminds, -1 if it's off or not counting right now, e.g. on a break"/>
+    </s2c>
+
+    <s2c name="warnings">
+      <description summary="What's wrong">
+        Sent when the object is created, and whenever it changes. Things that keep the reminders from working,
+        e.g. there's no notify-send. Empty if there's nothing.
+      </description>
+      <arg name="warnings" type="array varchar" summary="for the user to read"/>
+    </s2c>
+
+    <c2s name="set">
+      <description summary="Change a reminder">
+        Changes a reminder, which then counts from the start. Times are in seconds.
+      </description>
+      <arg name="kind" type="enum" interface="reminder_kind" summary="which one"/>
+      <arg name="enabled" type="uint" summary="1 to turn it on"/>
+      <arg name="interval" type="uint" summary="of use until it reminds"/>
+      <arg name="duration" type="uint" summary="of the break"/>
+      <arg name="sound" type="uint" summary="1 to play a sound"/>
+    </c2s>
+
+    <c2s name="test">
+      <description summary="Remind now">
+        Shows the reminder right away, as it would be shown. Doesn't change when it reminds next.
+      </description>
+      <arg name="kind" type="enum" interface="reminder_kind" summary="which one"/>
+    </c2s>
 
     <c2s name="destroy" destructor="true">
       <description summary="Destroy this object">

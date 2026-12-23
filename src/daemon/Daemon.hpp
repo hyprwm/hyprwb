@@ -9,6 +9,8 @@
 
 #include <chrono>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 namespace Hyprtoolkit {
     class IBackend;
@@ -44,6 +46,7 @@ class CDaemon {
     void                               watchFocus();
     void                               remind();
     void                               showReminder(eReminderKind kind);
+    std::vector<std::string>           warnings() const;
     void                               mark();
     void                               serve();
     UsageDays                          usage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to) const;

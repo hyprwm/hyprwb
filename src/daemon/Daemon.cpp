@@ -14,6 +14,7 @@
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/core/Timer.hpp>
 
+#include <algorithm>
 #include <csignal>
 #include <sys/signalfd.h>
 #include <unistd.h>
@@ -97,7 +98,23 @@ void CDaemon::serve() {
         return;
     }
 
-    m_server = makeUnique<CServer>(*SOCKET_PATH, [this](const auto& from, const auto& to) { return usage(from, to); });
+    m_server =
+        makeUnique<CServer>(*SOCKET_PATH,
+                            CServer::SHandlers{
+                                .usage    = [this](const auto& from, const auto& to) { return usage(from, to); },
+                                .reminder = [this](eReminderKind kind) { return SReminderState{.settings = m_reminders->settings(kind), .nextIn = m_reminders->nextIn(kind)}; },
+                                .setReminder =
+                                    [this](eReminderKind kind, const SReminderSettings& settings) {
+                                        if (!m_reminders->setSettings(kind, settings))
+                                            return false;
+
+                                        // e.g. a sound that can't be played
+                                        m_server->warningsChanged();
+                                        return true;
+                                    },
+                                .testReminder = [this](eReminderKind kind) { showReminder(kind); },
+                                .warnings     = [this] { return warnings(); },
+                            });
     if (!m_server->good()) {
         m_server.reset();
         return;
@@ -153,6 +170,23 @@ void CDaemon::remind() {
     m_sound     = makeUnique<CSound>();
 
     m_reminders->m_events.remind.listenStatic([this](eReminderKind kind) { showReminder(kind); });
+    m_reminders->m_events.changed.listenStatic([this](eReminderKind kind) {
+        if (m_server)
+            m_server->reminderChanged(kind);
+    });
+}
+
+std::vector<std::string> CDaemon::warnings() const {
+    std::vector<std::string> out;
+
+    if (!m_notifier->available())
+        out.emplace_back("notify-send isn't installed, so reminders can't be shown.");
+
+    const auto SOUNDS = std::ranges::any_of(REMINDER_KINDS, [this](eReminderKind kind) { return m_reminders->settings(kind).sound; });
+    if (SOUNDS && !m_sound->available())
+        out.emplace_back("There's no pw-play or paplay, or no freedesktop sound theme, so sounds can't be played.");
+
+    return out;
 }
 
 void CDaemon::showReminder(eReminderKind kind) {

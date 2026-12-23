@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -26,6 +27,13 @@ struct SReminderSettings {
     bool valid() const;
 
     bool operator==(const SReminderSettings&) const = default;
+};
+
+// what a reminder is doing
+struct SReminderState {
+    SReminderSettings settings;
+    // until it reminds, nothing if it's off or not counting right now
+    std::optional<std::chrono::seconds> nextIn;
 };
 
 namespace Reminders {
