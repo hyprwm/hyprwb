@@ -17,9 +17,14 @@ using Fields = std::unordered_map<std::string, std::string>;
     A reminder is kept in reminder.<name> as
     enabled / sound: 0 or 1
     interval / duration: seconds
+
+    and the sound in sound as
+    volume: percent
 */
 
-static std::string key(eReminderKind kind) {
+constexpr const char* SOUND_KEY = "sound";
+
+static std::string    key(eReminderKind kind) {
     return std::format("reminder.{}", Reminders::name(kind));
 }
 
@@ -91,4 +96,26 @@ bool CSettings::setReminder(eReminderKind kind, const SReminderSettings& setting
     }
 
     return true;
+}
+
+uint32_t CSettings::volume() const {
+    const auto ENTRY  = m_file->get(SOUND_KEY);
+    const auto VALUE  = ENTRY ? ENTRY->get("volume") : std::nullopt;
+    const auto PARSED = VALUE ? parseUInt(*VALUE) : std::nullopt;
+
+    if (!PARSED || *PARSED > Reminders::MAX_VOLUME)
+        return Reminders::DEFAULT_VOLUME;
+
+    return *PARSED;
+}
+
+bool CSettings::setVolume(uint32_t volume) {
+    if (volume > Reminders::MAX_VOLUME)
+        return false;
+
+    const auto ENTRY = m_file->get(SOUND_KEY);
+    if (!ENTRY)
+        return m_file->insert(SOUND_KEY, {{"volume", std::to_string(volume)}});
+
+    return ENTRY->set("volume", std::to_string(volume));
 }

@@ -163,12 +163,28 @@ void CServer::makeReminders(const SP<CHyprwbCoreManagerObject>& manager, uint32_
         m_handlers.testReminder(*KIND);
     });
 
+    object->setSetVolume([this, WEAK](uint32_t volume) {
+        const auto OBJECT = WEAK.lock();
+        if (!OBJECT)
+            return;
+
+        if (volume > Reminders::MAX_VOLUME) {
+            OBJECT->error(HYPRWB_CORE_REMINDERS_ERROR_INVALID_VOLUME, std::format("The volume {} is over {}", volume, Reminders::MAX_VOLUME));
+            return;
+        }
+
+        // everyone hears about it when it works, this one hears it didn't otherwise
+        if (!m_handlers.setVolume(volume))
+            OBJECT->sendVolume(m_handlers.volume());
+    });
+
     m_reminders.emplace_back(object);
 
     for (const auto KIND : REMINDER_KINDS) {
         sendReminder(object, KIND);
     }
 
+    object->sendVolume(m_handlers.volume());
     sendWarnings(object);
 }
 
@@ -199,5 +215,13 @@ void CServer::reminderChanged(eReminderKind kind) {
 void CServer::warningsChanged() {
     for (const auto& object : m_reminders) {
         sendWarnings(object);
+    }
+}
+
+void CServer::volumeChanged() {
+    const auto VOLUME = m_handlers.volume();
+
+    for (const auto& object : m_reminders) {
+        object->sendVolume(VOLUME);
     }
 }

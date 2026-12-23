@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 
@@ -12,7 +13,8 @@ class CSound {
 
     // false if there's no player or no sound
     bool available() const;
-    void play() const;
+    // in percent
+    void play(uint32_t volume) const;
 
   private:
     std::optional<std::filesystem::path> m_player;

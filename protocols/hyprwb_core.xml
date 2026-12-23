@@ -73,6 +73,7 @@
     <value idx="0" name="invalid_kind" description="there's no reminder of this kind"/>
     <value idx="1" name="invalid_settings"
       description="the interval isn't from 5 minutes to 4 hours, the duration isn't from 10 seconds to an hour, or it isn't shorter than the interval"/>
+    <value idx="2" name="invalid_volume" description="the volume is over 100"/>
   </enum>
 
   <object name="hyprwb_usage" version="1">
@@ -143,6 +144,13 @@
       <arg name="warnings" type="array varchar" summary="for the user to read"/>
     </s2c>
 
+    <s2c name="volume">
+      <description summary="The sound's volume">
+        Sent when the object is created, and whenever it changes, by anyone. Shared by the reminders' sounds.
+      </description>
+      <arg name="volume" type="uint" summary="in percent, from 0 to 100"/>
+    </s2c>
+
     <c2s name="set">
       <description summary="Change a reminder">
         Changes a reminder, which then counts from the start. Times are in seconds.
@@ -152,6 +160,13 @@
       <arg name="interval" type="uint" summary="of use until it reminds"/>
       <arg name="duration" type="uint" summary="of the break"/>
       <arg name="sound" type="uint" summary="1 to play a sound"/>
+    </c2s>
+
+    <c2s name="set_volume">
+      <description summary="Change the sound's volume">
+        Changes the volume of the reminders' sounds, and plays the sound at it, so it can be heard.
+      </description>
+      <arg name="volume" type="uint" summary="in percent, from 0 to 100"/>
     </c2s>
 
     <c2s name="test">

@@ -37,6 +37,13 @@ struct SReminderState {
 };
 
 namespace Reminders {
+    // of the sound, in percent
+    constexpr uint32_t DEFAULT_VOLUME = 50;
+    constexpr uint32_t MAX_VOLUME     = 100;
+
+    // what to scale the sound by, from 0 to 1, for a volume that sounds as loud as it says
+    float             amplitude(uint32_t volume);
+
     SReminderSettings defaults(eReminderKind kind);
 
     // how much later a snoozed one reminds again

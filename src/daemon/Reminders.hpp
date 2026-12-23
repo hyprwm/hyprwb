@@ -28,7 +28,12 @@ class CReminders {
 
     const SReminderSettings& settings(eReminderKind kind) const;
     // false if it's not valid, or couldn't be saved
-    bool                                setSettings(eReminderKind kind, const SReminderSettings& settings);
+    bool setSettings(eReminderKind kind, const SReminderSettings& settings);
+
+    // of the sound, in percent
+    uint32_t volume() const;
+    // false if it's over the max, or couldn't be saved
+    bool                                setVolume(uint32_t volume);
 
     std::optional<std::chrono::seconds> nextIn(eReminderKind kind) const;
     void                                snooze(eReminderKind kind);
@@ -44,6 +49,7 @@ class CReminders {
         Hyprutils::Signal::CSignalT<eReminderKind> remind;
         // the settings, or when it'll remind, changed
         Hyprutils::Signal::CSignalT<eReminderKind> changed;
+        Hyprutils::Signal::CSignalT<>              volumeChanged;
     } m_events;
 
   private:

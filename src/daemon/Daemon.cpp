@@ -113,7 +113,17 @@ void CDaemon::serve() {
                                         return true;
                                     },
                                 .testReminder = [this](eReminderKind kind) { showReminder(kind); },
-                                .warnings     = [this] { return warnings(); },
+                                .volume       = [this] { return m_reminders->volume(); },
+                                .setVolume =
+                                    [this](uint32_t volume) {
+                                        if (!m_reminders->setVolume(volume))
+                                            return false;
+
+                                        // to hear what it's like
+                                        m_sound->play(volume);
+                                        return true;
+                                    },
+                                .warnings = [this] { return warnings(); },
                             });
     if (!m_server->good()) {
         m_server.reset();
@@ -174,6 +184,11 @@ void CDaemon::remind() {
         if (m_server)
             m_server->reminderChanged(kind);
     });
+
+    m_reminders->m_events.volumeChanged.listenStatic([this] {
+        if (m_server)
+            m_server->volumeChanged();
+    });
 }
 
 std::vector<std::string> CDaemon::warnings() const {
@@ -198,7 +213,7 @@ void CDaemon::showReminder(eReminderKind kind) {
     });
 
     if (SETTINGS.sound)
-        m_sound->play();
+        m_sound->play(m_reminders->volume());
 }
 
 void CDaemon::mark() {

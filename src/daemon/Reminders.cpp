@@ -45,6 +45,18 @@ bool CReminders::setSettings(eReminderKind kind, const SReminderSettings& settin
     return true;
 }
 
+uint32_t CReminders::volume() const {
+    return m_settings->volume();
+}
+
+bool CReminders::setVolume(uint32_t volume) {
+    if (!m_settings->setVolume(volume))
+        return false;
+
+    m_events.volumeChanged.emit();
+    return true;
+}
+
 std::optional<std::chrono::seconds> CReminders::nextIn(eReminderKind kind) const {
     return m_kinds[kind].reminder->nextIn(now());
 }

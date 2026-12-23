@@ -32,6 +32,10 @@ class CServer {
         // false if it couldn't be changed, it's always valid
         std::function<bool(eReminderKind kind, const SReminderSettings& settings)> setReminder;
         std::function<void(eReminderKind kind)>                                    testReminder;
+        // in percent
+        std::function<uint32_t()> volume;
+        // false if it couldn't be changed, it's always valid
+        std::function<bool(uint32_t volume)> setVolume;
         // what keeps the reminders from working
         std::function<std::vector<std::string>()> warnings;
     };
@@ -44,6 +48,7 @@ class CServer {
     // tell everyone
     void reminderChanged(eReminderKind kind);
     void warningsChanged();
+    void volumeChanged();
 
     // to dispatch when it's readable
     int  fd() const;

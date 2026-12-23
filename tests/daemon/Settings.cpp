@@ -65,3 +65,15 @@ TEST_F(SettingsTest, brokenValuesAreDefaults) {
 
     EXPECT_EQ(CSettings{path()}.reminder(REMINDER_BREAK), Reminders::defaults(REMINDER_BREAK));
 }
+
+TEST_F(SettingsTest, keepsTheVolume) {
+    {
+        CSettings settings{path()};
+        EXPECT_EQ(settings.volume(), Reminders::DEFAULT_VOLUME);
+        EXPECT_FALSE(settings.setVolume(101));
+        EXPECT_TRUE(settings.setVolume(20));
+        EXPECT_TRUE(settings.setVolume(25));
+    }
+
+    EXPECT_EQ(CSettings{path()}.volume(), 25U);
+}

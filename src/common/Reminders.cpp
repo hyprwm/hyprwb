@@ -1,5 +1,7 @@
 #include "Reminders.hpp"
+#include "Memory.hpp"
 
+#include <algorithm>
 #include <format>
 
 using namespace std::chrono_literals;
@@ -27,6 +29,12 @@ SReminderSettings Reminders::defaults(eReminderKind kind) {
     }
 
     return {};
+}
+
+float Reminders::amplitude(uint32_t volume) {
+    // loudness isn't linear, a cubic curve is close, like most volume sliders
+    const auto LINEAR = std::min(volume, MAX_VOLUME) / sc<float>(MAX_VOLUME);
+    return LINEAR * LINEAR * LINEAR;
 }
 
 std::chrono::seconds Reminders::snooze(eReminderKind kind) {
