@@ -17,6 +17,7 @@ namespace Hyprtoolkit {
     }
 
     class CButtonElement;
+    class IElement;
     class CColumnLayoutElement;
     class CTextElement;
     class IBackend;
@@ -24,6 +25,7 @@ namespace Hyprtoolkit {
 }
 
 class CAppList;
+class CRemindersPage;
 class CBarChart;
 class CSegmented;
 
@@ -43,6 +45,7 @@ class CWellbeing {
     std::pair<std::chrono::year_month_day, std::chrono::year_month_day> range() const;
 
     void                                                                setUsage(UsageDays&& days);
+    const UP<CRemindersPage>&                                           reminders() const;
     // shows that there's no hyprwbd otherwise
     void setConnected(bool connected);
 
@@ -65,9 +68,11 @@ class CWellbeing {
     bool onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
 
     // with what's selected
-    void                                  update();
-    void                                  updateDay(const std::chrono::year_month_day& today);
-    void                                  updateWeek(const std::chrono::year_month_day& today);
+    void update();
+    void updateDay(const std::chrono::year_month_day& today);
+    void updateWeek(const std::chrono::year_month_day& today);
+    // what's shown for the view, and whether hyprwbd is there
+    void                                  updateVisibility();
 
     WP<Hyprtoolkit::IBackend>             m_backend;
     SP<Hyprtoolkit::IWindow>              m_window;
@@ -86,8 +91,11 @@ class CWellbeing {
     UP<CBarChart>                         m_weekChart;
     SP<Hyprtoolkit::CTextElement>         m_appsTitle;
     UP<CAppList>                          m_apps;
+    SP<Hyprtoolkit::IElement>             m_navigation;
+    UP<CRemindersPage>                    m_reminders;
 
-    eView                                 m_view = VIEW_DAY;
+    eView                                 m_view      = VIEW_DAY;
+    bool                                  m_connected = true;
     // in the week view, its week is shown
     std::chrono::year_month_day m_day;
     UsageDays                   m_usage;

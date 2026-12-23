@@ -1,6 +1,7 @@
 #include "Wellbeing.hpp"
 #include "AppList.hpp"
 #include "BarChart.hpp"
+#include "RemindersPage.hpp"
 #include "Layout.hpp"
 #include "Segmented.hpp"
 
@@ -104,7 +105,7 @@ bool CWellbeing::open() {
 }
 
 void CWellbeing::buildTopBar() {
-    m_views = makeUnique<CSegmented>(std::vector<std::string>{"Day", "Week"}, VIEW_BUTTON_WIDTH, m_view, [this](size_t view) { setView(sc<eView>(view)); });
+    m_views = makeUnique<CSegmented>(std::vector<std::string>{"Day", "Week", "Reminders"}, VIEW_BUTTON_WIDTH, m_view, [this](size_t view) { setView(sc<eView>(view)); });
     m_layout->addChild(m_views->element());
 }
 
@@ -144,6 +145,7 @@ void CWellbeing::buildNavigation() {
     ROW->addChild(m_title);
     ROW->addChild(m_next);
 
+    m_navigation = ROW;
     m_layout->addChild(ROW);
 }
 
@@ -204,7 +206,10 @@ void CWellbeing::buildContent() {
     m_content->addChild(m_appsTitle);
     m_content->addChild(APPS);
 
+    m_reminders = makeUnique<CRemindersPage>(BACKEND);
+
     m_layout->addChild(m_content);
+    m_layout->addChild(m_reminders->element());
     m_layout->addChild(m_missing);
 }
 
@@ -219,9 +224,22 @@ void CWellbeing::setUsage(UsageDays&& days) {
     update();
 }
 
+const UP<CRemindersPage>& CWellbeing::reminders() const {
+    return m_reminders;
+}
+
 void CWellbeing::setConnected(bool connected) {
-    m_content->setVisible(connected);
-    m_missing->setVisible(!connected);
+    m_connected = connected;
+    updateVisibility();
+}
+
+void CWellbeing::updateVisibility() {
+    const bool USAGE = m_view != VIEW_REMINDERS;
+
+    m_navigation->setVisible(USAGE);
+    m_content->setVisible(m_connected && USAGE);
+    m_reminders->element()->setVisible(m_connected && !USAGE);
+    m_missing->setVisible(!m_connected);
 }
 
 void CWellbeing::setView(eView view) {
@@ -232,6 +250,10 @@ void CWellbeing::setView(eView view) {
 }
 
 void CWellbeing::go(int direction) {
+    // nothing to go through
+    if (m_view == VIEW_REMINDERS)
+        return;
+
     const auto STEP = m_view == VIEW_DAY ? days{1} : days{DAYS_IN_WEEK};
     auto       day  = sys_days{m_day} + STEP * direction;
 
@@ -270,6 +292,11 @@ bool CWellbeing::onKey(const Input::SKeyboardKeyEvent& event) {
 }
 
 void CWellbeing::update() {
+    updateVisibility();
+
+    if (m_view == VIEW_REMINDERS)
+        return;
+
     const auto TODAY = today();
 
     m_dayChart->element()->setVisible(m_view == VIEW_DAY);

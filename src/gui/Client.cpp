@@ -60,6 +60,9 @@ void CClient::disconnect() {
         request->object->sendDestroy();
     }
 
+    if (m_reminders)
+        m_reminders->sendDestroy();
+
     if (m_manager)
         m_manager->sendDestroy();
 
@@ -68,6 +71,7 @@ void CClient::disconnect() {
 
 void CClient::forget() {
     m_requests.clear();
+    m_reminders.reset();
     m_manager.reset();
     m_socket.reset();
 }
@@ -127,4 +131,38 @@ void CClient::getUsage(const year_month_day& from, const year_month_day& to, Usa
 
         REQUEST->done(std::move(REQUEST->days));
     });
+}
+
+void CClient::watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings) {
+    if (!m_manager)
+        return;
+
+    m_reminders = makeShared<CCHyprwbRemindersObject>(m_manager->sendGetReminders());
+
+    m_reminders->setReminder(
+        [onReminder = std::move(onReminder)](hyprwbCoreReminderKind kind, uint32_t enabled, uint32_t interval, uint32_t duration, uint32_t sound, int32_t nextIn) {
+            // a newer hyprwbd might know more kinds
+            if (kind > HYPRWB_CORE_REMINDER_KIND_EYES)
+                return;
+
+            onReminder(sc<eReminderKind>(kind),
+                       SReminderState{
+                           .settings = {.enabled = enabled != 0, .interval = seconds{interval}, .duration = seconds{duration}, .sound = sound != 0},
+                           .nextIn   = nextIn >= 0 ? std::optional{seconds{nextIn}} : std::nullopt,
+                       });
+        });
+
+    m_reminders->setWarnings([onWarnings = std::move(onWarnings)](const std::vector<const char*>& warnings) { onWarnings({warnings.begin(), warnings.end()}); });
+}
+
+void CClient::setReminder(eReminderKind kind, const SReminderSettings& settings) {
+    if (!m_reminders || !settings.valid())
+        return;
+
+    m_reminders->sendSet(sc<hyprwbCoreReminderKind>(kind), settings.enabled, sc<uint32_t>(settings.interval.count()), sc<uint32_t>(settings.duration.count()), settings.sound);
+}
+
+void CClient::testReminder(eReminderKind kind) {
+    if (m_reminders)
+        m_reminders->sendTest(sc<hyprwbCoreReminderKind>(kind));
 }

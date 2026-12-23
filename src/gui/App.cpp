@@ -1,5 +1,6 @@
 #include "App.hpp"
 #include "Client.hpp"
+#include "ui/RemindersPage.hpp"
 #include "ui/Wellbeing.hpp"
 
 #include "../common/Logger.hpp"
@@ -37,13 +38,20 @@ int CApp::run() {
     m_listeners.closed       = m_window->m_events.closed.listen([this] { quit(0); });
     m_listeners.rangeChanged = m_window->m_events.rangeChanged.listen([this] { refresh(); });
 
+    const auto& REMINDERS       = m_window->reminders();
+    m_listeners.reminderChanged = REMINDERS->m_events.changed.listen([this](eReminderKind kind, const SReminderSettings& settings) { m_client->setReminder(kind, settings); });
+    m_listeners.reminderTest    = REMINDERS->m_events.test.listen([this](eReminderKind kind) { m_client->testReminder(kind); });
+
     if (!m_window->open()) {
         g_logger->log(LOG_CRIT, "Couldn't open a window");
         return 1;
     }
 
     refresh();
-    m_refreshTimer = m_backend->addRepeatingTimer(REFRESH_INTERVAL, [this] { refresh(); });
+    m_refreshTimer = m_backend->addRepeatingTimer(REFRESH_INTERVAL, [this] {
+        refresh();
+        m_window->reminders()->tick();
+    });
 
     m_backend->enterLoop();
 
@@ -63,6 +71,9 @@ void CApp::connect() {
         if (!m_client->dispatch())
             disconnected();
     });
+
+    m_client->watchReminders([this](eReminderKind kind, const SReminderState& state) { m_window->reminders()->setReminder(kind, state); },
+                             [this](std::vector<std::string>&& warnings) { m_window->reminders()->setWarnings(std::move(warnings)); });
 
     m_window->setConnected(true);
 }

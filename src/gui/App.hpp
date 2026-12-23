@@ -43,5 +43,7 @@ class CApp {
     struct {
         Hyprutils::Signal::CHyprSignalListener closed;
         Hyprutils::Signal::CHyprSignalListener rangeChanged;
+        Hyprutils::Signal::CHyprSignalListener reminderChanged;
+        Hyprutils::Signal::CHyprSignalListener reminderTest;
     } m_listeners;
 };

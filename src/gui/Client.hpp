@@ -1,10 +1,12 @@
 #pragma once
 
 #include "../common/Memory.hpp"
+#include "../common/Reminders.hpp"
 #include "../common/Usage.hpp"
 
 #include <filesystem>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace Hyprwire {
@@ -14,13 +16,16 @@ namespace Hyprwire {
 class CCHyprwbCoreImpl;
 class CCHyprwbCoreManagerObject;
 class CCHyprwbUsageObject;
+class CCHyprwbRemindersObject;
 
 /*
     Talks to hyprwbd over hyprwb_core.
 */
 class CClient {
   public:
-    using UsageFn = std::function<void(UsageDays&&)>;
+    using UsageFn    = std::function<void(UsageDays&&)>;
+    using ReminderFn = std::function<void(eReminderKind, const SReminderState&)>;
+    using WarningsFn = std::function<void(std::vector<std::string>&&)>;
 
     CClient();
     ~CClient();
@@ -37,6 +42,11 @@ class CClient {
     // done gets the days from from to to, inclusive, that have any usage
     void getUsage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to, UsageFn&& done);
 
+    // keeps on telling about the reminders while connected
+    void watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings);
+    void setReminder(eReminderKind kind, const SReminderSettings& settings);
+    void testReminder(eReminderKind kind);
+
   private:
     struct SRequest {
         SP<CCHyprwbUsageObject> object;
@@ -50,6 +60,7 @@ class CClient {
     SP<Hyprwire::IClientSocket>   m_socket;
     SP<CCHyprwbCoreImpl>          m_impl;
     SP<CCHyprwbCoreManagerObject> m_manager;
+    SP<CCHyprwbRemindersObject>   m_reminders;
 
     std::vector<SP<SRequest>>     m_requests;
 };

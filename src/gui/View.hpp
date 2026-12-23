@@ -6,4 +6,5 @@
 enum eView : uint8_t {
     VIEW_DAY = 0,
     VIEW_WEEK,
+    VIEW_REMINDERS,
 };
