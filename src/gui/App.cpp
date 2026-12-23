@@ -73,7 +73,8 @@ void CApp::connect() {
     });
 
     m_client->watchReminders([this](eReminderKind kind, const SReminderState& state) { m_window->reminders()->setReminder(kind, state); },
-                             [this](std::vector<std::string>&& warnings) { m_window->reminders()->setWarnings(std::move(warnings)); });
+                             [this](std::vector<std::string>&& warnings) { m_window->reminders()->setWarnings(std::move(warnings)); },
+                             [this](uint32_t volume) { m_window->reminders()->setVolume(volume); });
 
     m_window->setConnected(true);
 }

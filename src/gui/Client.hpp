@@ -26,6 +26,7 @@ class CClient {
     using UsageFn    = std::function<void(UsageDays&&)>;
     using ReminderFn = std::function<void(eReminderKind, const SReminderState&)>;
     using WarningsFn = std::function<void(std::vector<std::string>&&)>;
+    using VolumeFn   = std::function<void(uint32_t)>;
 
     CClient();
     ~CClient();
@@ -43,9 +44,11 @@ class CClient {
     void getUsage(const std::chrono::year_month_day& from, const std::chrono::year_month_day& to, UsageFn&& done);
 
     // keeps on telling about the reminders while connected
-    void watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings);
+    void watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings, VolumeFn&& onVolume);
     void setReminder(eReminderKind kind, const SReminderSettings& settings);
     void testReminder(eReminderKind kind);
+    // of the sound, in percent
+    void setVolume(uint32_t volume);
 
   private:
     struct SRequest {

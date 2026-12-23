@@ -133,7 +133,7 @@ void CClient::getUsage(const year_month_day& from, const year_month_day& to, Usa
     });
 }
 
-void CClient::watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings) {
+void CClient::watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings, VolumeFn&& onVolume) {
     if (!m_manager)
         return;
 
@@ -153,6 +153,7 @@ void CClient::watchReminders(ReminderFn&& onReminder, WarningsFn&& onWarnings) {
         });
 
     m_reminders->setWarnings([onWarnings = std::move(onWarnings)](const std::vector<const char*>& warnings) { onWarnings({warnings.begin(), warnings.end()}); });
+    m_reminders->setVolume([onVolume = std::move(onVolume)](uint32_t volume) { onVolume(std::min(volume, Reminders::MAX_VOLUME)); });
 }
 
 void CClient::setReminder(eReminderKind kind, const SReminderSettings& settings) {
@@ -165,4 +166,9 @@ void CClient::setReminder(eReminderKind kind, const SReminderSettings& settings)
 void CClient::testReminder(eReminderKind kind) {
     if (m_reminders)
         m_reminders->sendTest(sc<hyprwbCoreReminderKind>(kind));
+}
+
+void CClient::setVolume(uint32_t volume) {
+    if (m_reminders)
+        m_reminders->sendSetVolume(std::min(volume, Reminders::MAX_VOLUME));
 }

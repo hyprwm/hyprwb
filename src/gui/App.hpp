@@ -45,5 +45,6 @@ class CApp {
         Hyprutils::Signal::CHyprSignalListener rangeChanged;
         Hyprutils::Signal::CHyprSignalListener reminderChanged;
         Hyprutils::Signal::CHyprSignalListener reminderTest;
+        Hyprutils::Signal::CHyprSignalListener volume;
     } m_listeners;
 };

@@ -9,9 +9,11 @@
 #include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Combobox.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
+#include <hyprtoolkit/element/Slider.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
 
+#include <cmath>
 #include <ranges>
 
 using namespace Hyprtoolkit;
@@ -19,6 +21,7 @@ using namespace std::chrono;
 
 constexpr double COMBOBOX_WIDTH = 160;
 constexpr double BUTTON_WIDTH   = 80;
+constexpr double SLIDER_WIDTH   = 200;
 
 struct STexts {
     const char* title;
@@ -50,6 +53,8 @@ CRemindersPage::CRemindersPage(SP<IBackend> backend) : m_backend(backend) {
         m_layout->addChild(makeSection(KIND));
         setReminder(KIND, {.settings = Reminders::defaults(KIND), .nextIn = std::nullopt});
     }
+
+    m_layout->addChild(makeSound());
 }
 
 CRemindersPage::~CRemindersPage() = default;
@@ -142,6 +147,36 @@ SP<IElement> CRemindersPage::makeSection(eReminderKind kind) {
     SECTION->addChild(HEADER);
     SECTION->addChild(section.details);
     return SECTION;
+}
+
+SP<IElement> CRemindersPage::makeSound() {
+    m_volume = CSliderBuilder::begin()
+                   ->min(0)
+                   ->max(Reminders::MAX_VOLUME)
+                   ->val(Reminders::DEFAULT_VOLUME)
+                   ->snapInt(true)
+                   ->showLabel(true)
+                   // once, it plays the sound at it
+                   ->onReleased([this](SP<CSliderElement>, float value) { m_events.volume.emit(sc<uint32_t>(std::lround(value))); })
+                   ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {SLIDER_WIDTH, Layout::TOP_BAR_HEIGHT}})
+                   ->commence();
+
+    const auto SECTION =
+        CColumnLayoutBuilder::begin()->gap(Layout::GAP)->align(HT_LAYOUT_ALIGN_START)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    SECTION->addChild(CTextBuilder::begin()
+                          ->text("Sound")
+                          ->markup(false)
+                          ->fontSize(CFontSize{CFontSize::HT_FONT_H3})
+                          ->color([WEAK = m_backend] { return WEAK->getPalette()->m_colors.text; })
+                          ->commence());
+    SECTION->addChild(makeRow("Volume", m_volume));
+    return SECTION;
+}
+
+void CRemindersPage::setVolume(uint32_t volume) {
+    // not from under the user
+    if (!m_volume->sliding())
+        m_volume->setValue(sc<float>(volume));
 }
 
 void CRemindersPage::setReminder(eReminderKind kind, const SReminderState& state) {

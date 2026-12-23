@@ -31,7 +31,8 @@ hyprwbd can remind you to take a break, and to rest your eyes, both off until tu
 Each reminds after a while of using your computer, and starts over once you've been idle for the length of its break.
 Snoozing one reminds again a bit later.
 
-Reminders are shown with `notify-send`, sounds are played with `pw-play` or `paplay` from the freedesktop sound theme.
+Reminders are shown with `notify-send`, sounds are played with `pw-play` or `paplay` from the freedesktop sound theme,
+at the volume set in the Reminders view.
 The settings are kept in `$XDG_STATE_HOME/hyprwb/settings`.
 
 See `--help` for more.
