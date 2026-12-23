@@ -1,14 +1,33 @@
+#include "Daemon.hpp"
+
 #include "../common/Logger.hpp"
 
 #include <hyprutils/cli/ArgumentParser.hpp>
+#include <hyprutils/os/ProcLock.hpp>
 
 #include <format>
 #include <print>
 
 using namespace Hyprutils::CLI;
+using namespace Hyprutils::OS;
 
-static bool registerOptions(CArgumentParser& parser) {
-    return parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
+constexpr int DEFAULT_IDLE_TIMEOUT = 300;
+
+static bool   registerOptions(CArgumentParser& parser) {
+    return parser.registerIntOption("idle-timeout", "t", std::format("Seconds without input until you're away, default {}", DEFAULT_IDLE_TIMEOUT)) &&
+        parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
+}
+
+static const char* procLockError(CProcLock::eProcLockObtainingError error) {
+    switch (error) {
+        case CProcLock::eProcLockObtainingError::ALREADY_TAKEN: return "the lock is already taken by this process";
+        case CProcLock::eProcLockObtainingError::NO_ENVIRONMENT: return "XDG_RUNTIME_DIR is unset";
+        case CProcLock::eProcLockObtainingError::ALREADY_RUNNING: return "hyprwbd is already running";
+        case CProcLock::eProcLockObtainingError::PERMISSIONS_INSUFFICIENT: return "no permissions for the runtime lock";
+        case CProcLock::eProcLockObtainingError::UNKNOWN: break;
+    }
+
+    return "unknown error";
 }
 
 int main(int argc, const char** argv) {
@@ -34,5 +53,18 @@ int main(int argc, const char** argv) {
     if (parser.getBool("verbose").value_or(false))
         g_logger->setLogLevel(LOG_TRACE);
 
-    return 0;
+    const auto IDLE_TIMEOUT = parser.getInt("idle-timeout").value_or(DEFAULT_IDLE_TIMEOUT);
+    if (IDLE_TIMEOUT <= 0) {
+        g_logger->log(LOG_ERR, "The idle timeout has to be more than 0 seconds");
+        return 1;
+    }
+
+    // screen time is the user's, not the session's, so there's one of us per user
+    CProcLock lock{"hyprwbd", {}};
+    if (const auto RET = lock.obtain(CProcLock::eProcLockFlags::EXCLUSIVE); !RET) {
+        g_logger->log(LOG_ERR, "Can't start: {}", procLockError(RET.error()));
+        return 1;
+    }
+
+    return CDaemon{std::chrono::seconds{IDLE_TIMEOUT}}.run();
 }
