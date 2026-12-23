@@ -4,13 +4,17 @@ A digital wellbeing app for Wayland compositors written in hyprtoolkit
 
 ## Usage
 
-`hyprwbd` counts your screen time, and has to run all the time:
+`hyprwbd` counts your screen time, and has to run all the time. Its systemd user service starts with every graphical session
+on its own, there's nothing to enable. If your session doesn't start `graphical-session.target`, start it some other way,
+e.g. in Hyprland with an autoexec.
+
+To turn it off:
 
 ```sh
-systemctl --user enable --now hyprwbd.service
+systemctl --user mask --now hyprwbd.service
 ```
 
-or, in Hyprland, `exec-once = hyprwbd`.
+Packagers can leave the service out with `-DSYSTEMD_SERVICES=OFF`.
 
 `hyprwb` shows what it counted, by day or by week. `--view week` starts in the week view.
 

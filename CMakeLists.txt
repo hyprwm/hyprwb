@@ -102,14 +102,28 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-configure_file(contrib/hyprwbd.service.in hyprwbd.service @ONLY)
-
 install(
   FILES contrib/hyprwb.desktop
   DESTINATION "share/applications")
 
-install(
-  FILES ${CMAKE_BINARY_DIR}/hyprwbd.service
-  DESTINATION "lib/systemd/user")
+option(SYSTEMD_SERVICES "Install the systemd user service, started with every graphical session" ON)
+
+if(SYSTEMD_SERVICES)
+  set(SYSTEMD_USER_DIR "lib/systemd/user")
+
+  configure_file(contrib/hyprwbd.service.in hyprwbd.service @ONLY)
+
+  install(
+    FILES ${CMAKE_BINARY_DIR}/hyprwbd.service
+    DESTINATION ${SYSTEMD_USER_DIR})
+
+  # enabled out of the box, as if it was enabled with systemctl. Masking it turns it off
+  install(
+    CODE "
+    set(WANTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${SYSTEMD_USER_DIR}/graphical-session.target.wants\")
+    file(MAKE_DIRECTORY \"\${WANTS}\")
+    file(CREATE_LINK ../hyprwbd.service \"\${WANTS}/hyprwbd.service\" SYMBOLIC)
+    message(STATUS \"Installing: \${WANTS}/hyprwbd.service\")")
+endif()
 
 install(TARGETS hyprwbd hyprwb)
