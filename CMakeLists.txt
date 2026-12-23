@@ -1,0 +1,82 @@
+cmake_minimum_required(VERSION 3.19)
+
+file(READ "${CMAKE_SOURCE_DIR}/VERSION" VER_RAW)
+string(STRIP ${VER_RAW} HYPRWB_VERSION)
+
+add_compile_definitions(HYPRWB_VERSION="${HYPRWB_VERSION}")
+
+project(
+  hyprwb
+  VERSION ${HYPRWB_VERSION}
+  DESCRIPTION "A wellbeing app for Wayland compositors")
+
+include(CTest)
+include(GNUInstallDirs)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(
+  deps
+  REQUIRED
+  IMPORTED_TARGET
+  hyprtoolkit>=0.8.0
+  hyprutils>=0.14.5
+  hyprwire
+  libdrm
+  pixman-1
+  xkbcommon)
+
+set(CMAKE_CXX_STANDARD 23)
+add_compile_options(
+  -Wall
+  -Wextra
+  -Wno-unused-parameter
+  -Wno-unused-value
+  -Wno-missing-field-initializers
+  -Wpedantic)
+set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
+
+if(CMAKE_BUILD_TYPE MATCHES Debug OR CMAKE_BUILD_TYPE MATCHES DEBUG)
+  message(STATUS "Configuring hyprwb in Debug")
+  add_compile_definitions(HYPRWB_DEBUG)
+  set(BUILD_TESTING ON)
+else()
+  add_compile_options(-O3)
+  message(STATUS "Configuring hyprwb in Release")
+  set(BUILD_TESTING OFF)
+endif()
+
+file(GLOB_RECURSE COMMONFILES CONFIGURE_DEPENDS "src/common/*.cpp")
+file(GLOB_RECURSE DAEMONFILES CONFIGURE_DEPENDS "src/daemon/*.cpp")
+file(GLOB_RECURSE GUIFILES CONFIGURE_DEPENDS "src/gui/*.cpp")
+
+add_executable(hyprwbd ${DAEMONFILES} ${COMMONFILES})
+add_executable(hyprwb ${GUIFILES} ${COMMONFILES})
+
+target_link_libraries(hyprwbd PkgConfig::deps)
+target_link_libraries(hyprwb PkgConfig::deps)
+
+# Tests
+if(BUILD_TESTING)
+  enable_testing()
+
+  find_package(GTest CONFIG REQUIRED)
+  include(GoogleTest)
+
+  file(GLOB_RECURSE TESTFILES CONFIGURE_DEPENDS "tests/*.cpp")
+  set(TESTEDFILES ${COMMONFILES} ${DAEMONFILES} ${GUIFILES})
+  list(FILTER TESTEDFILES EXCLUDE REGEX "src/(daemon|gui)/main.cpp$")
+
+  if(TESTFILES)
+    add_executable(hyprwb_tests ${TESTFILES} ${TESTEDFILES})
+    target_include_directories(hyprwb_tests PRIVATE "./src")
+    target_link_libraries(hyprwb_tests PRIVATE GTest::gtest_main PkgConfig::deps)
+
+    gtest_discover_tests(hyprwb_tests)
+  endif()
+endif()
+
+install(
+  FILES contrib/hyprwb.desktop
+  DESTINATION "share/applications")
+
+install(TARGETS hyprwbd hyprwb)

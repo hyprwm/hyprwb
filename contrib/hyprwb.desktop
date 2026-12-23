@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=hyprwb
+GenericName=Digital Wellbeing
+Comment=See how much time you spend on your computer
+Exec=hyprwb
+Icon=preferences-system-time
+Terminal=false
+Type=Application
+Categories=Utility;
+Keywords=hyprwb;Wellbeing;Screen Time;Usage;
