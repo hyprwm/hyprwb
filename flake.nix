@@ -71,6 +71,8 @@
     {
       overlays = import ./nix/overlays.nix { inherit self lib inputs; };
 
+      nixosModules.default = import ./nix/module.nix self;
+
       packages = eachSystem (system: {
         default = self.packages.${system}.hyprwb;
         inherit (pkgsFor.${system}) hyprwb;
