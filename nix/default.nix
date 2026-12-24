@@ -10,6 +10,9 @@
   libdrm,
   libxkbcommon,
   pixman,
+  makeWrapper,
+  libnotify,
+  pipewire,
   version ? "git",
 }:
 stdenv.mkDerivation {
@@ -22,6 +25,7 @@ stdenv.mkDerivation {
     cmake
     pkg-config
     hyprwire
+    makeWrapper
   ];
 
   buildInputs = [
@@ -35,6 +39,17 @@ stdenv.mkDerivation {
   ];
 
   strictDeps = true;
+
+  # notify-send and pw-play are looked up in $PATH at runtime. Suffixed, so the user's own still win
+  postFixup = ''
+    wrapProgram $out/bin/hyprwbd \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          libnotify
+          pipewire
+        ]
+      }
+  '';
 
   meta = {
     homepage = "https://github.com/hyprwm/hyprwb";
